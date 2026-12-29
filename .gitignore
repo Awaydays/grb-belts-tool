@@ -1,0 +1,27 @@
+# Only these belong here; everything else in the folder is left out.
+/*
+!/.gitignore
+!/README.md
+!/README.txt
+!/LICENSE
+!/LICENSE-EXCEPTION.md
+!/THIRD-PARTY-NOTICES.md
+!/src/
+/src/*
+!/src/GrbBelts/
+!/tests/
+/tests/*
+!/tests/GrbBelts.Tests/
+# build output
+bin/
+obj/
+out/
+.vs/
+TestResults/
+*.user
+# never game data or programs
+*.forge
+*.data
+*.BuildTable
+*.dll
+*.exe
