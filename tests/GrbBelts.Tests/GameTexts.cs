@@ -11,7 +11,7 @@ public static class GameTexts
     public static string? Of(byte[] r, uint id)
     {
         var x = r.AsSpan(13 + BitConverter.ToInt32(r, 8) + 41); int one = Half(x, 0), n = Half(x, 2), at = 4 + 4 * n, blocks = Half(x, at), found = -1;
-        for (int i = 0; i < blocks && Whole(x, at + 2 + 12 * i) <= id; i++) found = i;
+        for (int i = 0; i < blocks && (int)(id - Whole(x, at + 2 + 12 * i)) >= 0; i++) found = i;      // (signed, as the game has it)
         if (found < 0 || id - Whole(x, at + 2 + 12 * found) is var key && key > 0xFFFF) return null;
         int data = (int)Whole(x, at + 6 + 12 * found), index = (int)Whole(x, at + 10 + 12 * found), count = Half(x, index), from = 0, to = Half(x, index + 2);
         if (key > 0)

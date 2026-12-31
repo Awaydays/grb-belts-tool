@@ -12,7 +12,7 @@ internal static class Items
     /// <summary>What a slot of the registry names: a record of the container, or a file of its own in a forge.</summary>
     const ushort InContainer = 1, OwnFile = 0x0101;
 
-    static InvalidDataException Odd(DatafileRecord r, string what) => new($"the record '{r.Name}' (0x{r.Id:X}) {what}");
+    static InvalidDataException Odd(DatafileRecord r, string what) => new($"the record '{r.Name}' (0x{r.Id:X}, {r.Bytes.Length} bytes) {what}");
 
     // ================= the registry (record 0) =================
 
@@ -96,7 +96,7 @@ internal static class Items
 
     public static int Unregister(Datafile d)
     {
-        int n = d.Recs.RemoveAll(r => Recipe.Own(r.Id));
+        int n = d.Recs.RemoveAll(r => Recipe.Own(r.Id)); Datafile.Last = (d, d.Recs[0]);
         var (head, slots) = ReadRegistry(d.Recs[0]);
         n += slots.RemoveAll(s => s.Prefix is InContainer or OwnFile && Recipe.Own(s.Id));
         if (n > 0) WriteRegistry(d, head, slots);

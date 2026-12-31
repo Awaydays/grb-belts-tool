@@ -65,7 +65,7 @@ internal static class Append
         string name = was.FileName; Directory.CreateDirectory(store.Folder); var a = File.GetAttributes(path); bool only = a.HasFlag(FileAttributes.ReadOnly); if (only) File.SetAttributes(path, a & ~FileAttributes.ReadOnly);
         try
         {
-            string? copy = null; Journal j;
+            string? copy = null; Journal j; DateTime mine;
             using (var s = Open(path, name))
             {
                 if (s.Length != was.Length || File.GetLastWriteTimeUtc(path) != was.Written || !Read(s, was.HeaderAt, was.Header.Length).AsSpan().SequenceEqual(was.Header))
@@ -84,13 +84,15 @@ internal static class Append
                     if (end > s.Length) s.SetLength(end);                   // a full disk says so now
                     s.Position = cut; tail(s); s.SetLength(end); s.Flush(true);
                     Put(s, was.HeaderAt, after);
+                    File.SetLastWriteTimeUtc(s.SafeFileHandle, DateTime.UtcNow); mine = File.GetLastWriteTimeUtc(s.SafeFileHandle);      // (set, so that closing the file doesn't change it any more)
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Undo(s, store, j); store.End(name); throw new RefusalException("WRITE", TextTable.StopWrite(name), ex.Message); }
             }
             if (!right())
             {
-                using (var s = Open(path, name)) Undo(s, store, j);
-                store.End(name); throw new RefusalException("READBACK", TextTable.StopReadback(name));
+                // still as it was left, whatever a failing disk gives back of it; or changed since, but this program's all the same. A forge that something else has written has nothing to undo
+                bool still; using (var s = Open(path, name)) if (still = s.Length == end && File.GetLastWriteTimeUtc(s.SafeFileHandle) == mine || Fits(s, j)) Undo(s, store, j);
+                store.End(name); throw still ? new RefusalException("READBACK", TextTable.StopReadback(name)) : new RefusalException("MEANWHILE", TextTable.StopMeanwhile(name), "written by something else before it was read back");
             }
             store.End(name);
         }
@@ -110,6 +112,15 @@ internal static class Append
         File.SetLastWriteTimeUtc(s.SafeFileHandle, j.Time);     // it is the file from before again, for Below too
     }
 
+    /// <summary>The file is still the one the journal is about: what stands below the cut, and one of the three headers in front. Another forge is none of this program's to undo.</summary>
+    static bool Fits(FileStream s, Journal j)
+    {
+        int head = j.Header.Length / 2;     // (an older version noted fewer)
+        // a note that isn't this program's could name any file, or fit every one: it has to be a forge, whose list header stands where the note says, below the cut
+        return s.Length >= j.Cut && head is Pointer or Head && j.At >= 0x15 && j.Cut >= head && j.At <= j.Cut - head && Read(s, 0, 0x15) is var top && top.AsSpan(0, 9).SequenceEqual("scimitar\0"u8) && BitConverter.ToInt64(top, 0x0D) == j.At
+            && Convert.ToHexString(Read(s, j.At, head)) is var now && (now == j.Header || now == j.Base || now == j.After) && Print((at, n) => Read(s, at, n), j.At, j.Cut, head) == j.Print;
+    }
+
     /// <summary>The writes that an earlier run began and didn't finish, undone. True when there was one. A file that something else has replaced since is left alone.</summary>
     public static bool Recover(Store store, string game)
     {
@@ -123,9 +134,7 @@ internal static class Append
                 try
                 {
                     using var s = Open(path, j.Name);
-                    int head = j.Header.Length / 2;     // (an older version noted fewer)
-                    // a note that isn't this program's could name any file, or fit every one: it has to be a forge, whose list header stands where the note says, below the cut
-                    if (s.Length >= j.Cut && head is Pointer or Head && j.At >= 0x15 && j.Cut >= head && j.At <= j.Cut - head && Read(s, 0, 0x15) is var top && top.AsSpan(0, 9).SequenceEqual("scimitar\0"u8) && BitConverter.ToInt64(top, 0x0D) == j.At && Convert.ToHexString(Read(s, j.At, head)) is var now && (now == j.Header || now == j.Base || now == j.After) && Print((at, n) => Read(s, at, n), j.At, j.Cut, head) == j.Print)
+                    if (Fits(s, j))
                     {
                         if (j.Tail is not null && !(File.Exists(store.TailPath(j.Name)) && Store.Sha256(store.TailPath(j.Name)) == j.Tail))
                         {

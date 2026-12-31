@@ -32,10 +32,12 @@ internal static class TextTable
     public const string YesWhole = "Please type the whole word yes, or press Enter.";
     // The last line before the window closes.
     public const string EndClose = "Press Enter to close.";
+    // Where a player gets help, in many texts of the window: as a sentence, and inside one. README.txt names the places.
+    const string AskHelp = "Ask for help where you downloaded GRB Belts.", AskHelpIn = "ask for help where you downloaded GRB Belts";
     // Before the end, when a folder for a backup was given and then nothing was changed.
     public const string EndNoBackup = "Your game files weren't changed, so no backup was made.";
     // At the end, when the program stopped with a reason for details.txt, or a note has named that file.
-    public static string EndDetails(string details, string folder) => $"More about this is in {details}, in the folder {folder} in your game folder. If you ask for help, send that file along.";
+    public static string EndDetails(string details, string folder) => $"More about this is in {details}, in the folder {folder} in your game folder. If you {AskHelpIn}, send that file along.";
 
     // ================= The question for a backup =================
 
@@ -117,7 +119,11 @@ internal static class TextTable
     // Behind FoundGone.
     public const string FoundGoneChoose = "Choose 1 to get them back before you play.";
     // The same, when the unpacked folder has them.
-    public const string FoundGoneRepack = $"They're still in your unpacked folder, so repack with {Tool} before you play. Then they're back.";
+    // (In lines of its own below it.)
+    public const string FoundGoneRepack = $"{RepackNotUpdated}\nIf not, {RepackTwo}. Do this before you play. After that, the belt slots should be back, because they're still in your unpacked folder. If they aren't back, start this program again and choose 1 in the menu.";
+    // The parts that every text about such a repack has: here, in NeedRepack, AddDoneLostRepack, AddDoneLostCopy and CopyRepackLost. After a game update, a repack could put old files of the game back.
+    const string RepackNotUpdated = $"Has the game had an update since your last repack? Then don't repack. {AskHelp}";
+    const string RepackTwo = $"repack DataPC_patch_01.forge, then DataPC_Resources_patch_01.forge, with {Tool} 1.3.7 or newer";
     // Another version of this program has put the belts in, and this one makes them differently. FoundOlderChoose follows in the same line.
     public const string FoundOlder = "YOUR BELT SLOTS ARE FROM AN OLDER VERSION of this program.";
     // Behind FoundOlder.
@@ -161,7 +167,9 @@ internal static class TextTable
     // After "back", when the belts have to be added or repaired first anyway.
     public const string ModsBackLater = "Choose 1 below. That puts it back together with the belt slots.";
     // Once it is written.
-    public static string ModsBack(object count) => $"DONE. {(count is 1 ? "1 change" : $"{count} changes")} of your other mods {(count is 1 ? "is" : "are")} back in your game.";
+    public static string ModsBack(object count) => $"DONE. {ModsBackToo(count)}";
+    // Behind RemoveDone, when "back" was typed and then option 2 chosen.
+    public static string ModsBackToo(object count) => $"{(count is 1 ? "1 change" : $"{count} changes")} of your other mods {(count is 1 ? "is" : "are")} back in your game.";
     // Between names, when there are too many to list: behind the first ones.
     public static string NamesMore(string names, object more, string details) => $"{names} and {more} more, all listed in {details}";
     // Below what it found: the files an earlier run made for the unpacked folder have arrived there by now.
@@ -172,11 +180,16 @@ internal static class TextTable
     // The same, when something has the folder open.
     public const string CopiesInUse = "My copies in grb-belts are still there, because something has their folder open. Close it, and I'll delete them the next time you start this program.";
     // The same, when some haven't arrived.
-    public static string WaitingMissing(object missing, string folder) => $"The belt slots' files aren't all in {Whole(folder)} yet ({missing} missing). Copy them before you repack, or the repack takes the belt slots out of your game.";
+    // back: they also bring what other mods got back in the game (ModsBack).
+    public static string WaitingMissing(object missing, string folder, bool back = false) => back
+        ? $"The files that I made for {Whole(folder)} aren't all there yet ({missing} missing). Copy them before you repack, or the repack can take changes of your other mods or the belt slots out of your game."
+        : $"The belt slots' files aren't all in {Whole(folder)} yet ({missing} missing). Copy them before you repack, or the repack takes the belt slots out of your game.";
     // The same, after the belts were taken out: the folder has none any more.
     public const string WaitingClean = "The belt slots are out of your unpacked folder now.";
     // The same, when it still has some.
     public static string WaitingLeft(string folder) => $"The belt slots are still in {Whole(folder)}. Take them out there too before you repack, or the repack brings them back.";
+    // Instead of it, when the files also bring what other mods got back in the game: that may be all that's missing.
+    public static string WaitingLeftBack(string folder) => $"You haven't done all the steps for {Whole(folder)} yet. Do them before you repack, or the repack can take changes of your other mods out of your game, or bring the belt slots back.";
     // The belts are all in the game, but the unpacked folder has none. Not when an earlier run's files for it are still to be copied.
     public static string WaitingNone(string folder) => $"The belt slots aren't in {Whole(folder)}. The next repack takes them out of your game. Choose 4 to get the files for that folder, and copy them before you repack.";
     // Below FoundOnlyFolder. WaitingHow follows.
@@ -184,7 +197,7 @@ internal static class TextTable
     // Below FoundNever or FoundGone, when the unpacked folder can't be read.
     public static string WaitingUnread(string folder, string details) => $"I couldn't read {Whole(folder)}, so I can't tell if the belt slots are still in there. If they are, a repack puts them back into your game. The reason is in {details}.";
     // Instead of all these, when the folder can't be read right now.
-    public static string WaitingUnknown(string folder) => $"I couldn't check {Whole(folder)}. The files for it from last time may still have to be copied. If you've unpacked the game's two .forge files again since then, don't copy those files, don't use the list of files to delete, and ask for help.";
+    public static string WaitingUnknown(string folder) => $"I couldn't check {Whole(folder)}. The files for it from last time may still have to be copied. If you've unpacked the game's two .forge files again since then, don't copy those files, don't use the list of files to delete, and {AskHelpIn}.";
     // The belts are in the game again after a repack, though the player had begun to take them out, and the folder can't be compared right now.
     public static string WaitingUnsure(string folder) => $"I couldn't check if all of the belt slots' files are in {Whole(folder)}. Before you repack, choose 4 to get the files that are missing.";
     // Below WaitingMissing, WaitingLeft and WaitingBack.
@@ -210,8 +223,12 @@ internal static class TextTable
     public const string MenuRemove = "Take the belt slots out";
     // The same, after FoundListMoved.
     public const string MenuRight = "Put your game files right";
-    // Option 2, when the game has no belts, but the unpacked folder may.
-    public const string MenuRemoveFolder = $"Take the belt slots out of your unpacked folder (for players with {Tool})";
+    // Option 2, when the game has no belts, but the unpacked folder has. Where it has none either, there is no option 2.
+    public const string MenuRemoveFolder = "Take the belt slots out of your unpacked folder (they're still in it)";
+    // The same, when that can't be told.
+    public const string MenuRemoveFolderMaybe = "Take the belt slots out of your unpacked folder (if they're still in it)";
+    // Option 2, when a repack, a mod or an update has taken the belts out, and the unpacked folder doesn't have them either.
+    public const string MenuForget = "Don't put the belt slots back, and stop telling me that they're gone. This program also forgets the slots' names and how many there were. You can still add belt slots with choice 1.";
     // Option 3, always there.
     public const string MenuConvert = "Make a belt mod you downloaded ready for a slot";
     // Option 4, when the belts are all there.
@@ -244,25 +261,34 @@ internal static class TextTable
     // When there was nothing to add.
     public const string AddAlready = "Those belt slots are already there. Nothing was changed.";
     // When the game's files are changed.
-    public const string AddDone = "DONE. The belt slots are in your game. Open GEAR and go to Belts. It's the last category.";
+    public const string AddDone = $"DONE. The belt slots are in your game.\nTo see them, open {GameWhere}\nBelts isn't in LOADOUT.";
+    // The way to the category, in AddDone and InstallPick. README.txt has it too.
+    const string GameWhere = $"CUSTOMIZE in the game, then GEAR SKINS. {GameCategory} is the last category, in the second row.";
     // Below AddDone, beside the name "Belt (standard)".
     public const string AddDoneStandard = "your belt as it was";
     // Below that, beside the names "Belt Basic, Belt Raid".
-    public const string AddDoneCopies = "the game's belts with EDIT COLOR";
+    public const string AddDoneCopies = "the game's belts with EDIT COLOR. They're ready to use.";
     // Below that, in front of AddDonePlaces.
     public static string AddDoneSlots(string slots) => $"Belt slot {slots}";
     // Beside AddDoneSlots.
-    public const string AddDonePlaces = "places for belt mods. To get one ready, start this program again and choose 3 in the menu.";
-    // Below that.
-    public const string AddDoneOthers = "Belt mods you already use on another item, like an eye colour, keep working.";
+    public const string AddDonePlaces = "places for belt mods";
+    // After the part about the unpacked folder, so that nobody starts the program again too early, and not when that part failed: "choose 3" would stand below "choose 4" then. For slots without a belt mod: new
+    // players expect to see something in them. Also in option 3, when it has added other slots besides the belt's (below NeedDone).
+    public static string AddDoneEmpty(string slots, bool one) => $"Belt slot {slots} {(one ? "is empty. It only shows" : "are empty. They only show")} the game's Basic belt until you put a belt mod in {(one ? "it" : "them")} with choice 3.";
+    // Below that, when a slot is empty.
+    public const string AddDonePut = "Do you want to put a belt mod in a slot? Start this program again and choose 3 in the menu.\nYou need the download of the belt mod. Do this for each belt mod.";
+    // Below that. New players also expect to find the belts they have in the slots.
+    public const string AddDoneOthers = "Do you already have belts on other items, for example on an eye colour? They stay there.\nDo you want one of them in a slot? Then you need the download of that belt mod too.";
     // After the part about the unpacked folder, when slots had a belt mod that isn't in the game any more, and the files for that folder haven't been copied yet.
-    public static string AddDoneLostCopy(string slots) => $"The belt mods of these slots were gone from your game already: {slots}. First copy the files above into your unpacked folder, then repack. If they aren't back after that, install them again.";
+    public static string AddDoneLostCopy(string slots) => $"{AddDoneLost(slots)}\nFirst copy the files above into your unpacked folder.\n{RepackNotUpdated}\nIf not, {RepackTwo}. If they aren't back after that, install them again.";
     // The same, when the unpacked folder has the belts' files.
-    public static string AddDoneLostRepack(string slots) => $"The belt mods of these slots were gone from your game already: {slots}. Repack with {Tool}. If they aren't back after that, install them again.";
+    public static string AddDoneLostRepack(string slots) => $"{AddDoneLost(slots)}\n{RepackNotUpdated}\nIf not, {RepackTwo}. If they aren't back after that, install them again.";
     // The same, when there is no unpacked folder.
-    public static string AddDoneLostInstall(string slots) => $"The belt mods of these slots were gone from your game already: {slots}. Install them again.";
+    public static string AddDoneLostInstall(string slots) => $"{AddDoneLost(slots)} Install them again.";
     // The same, when the part about the unpacked folder has failed (FolderGivenUp or FolderFailedIn stands above it).
-    public static string AddDoneLostFolder(string slots) => $"The belt mods of these slots were gone from your game already: {slots}. First fix the problem with your unpacked folder that's described above. Then install these belt mods again.";
+    public static string AddDoneLostFolder(string slots) => $"{AddDoneLost(slots)} First fix the problem with your unpacked folder that's described above. Then install these belt mods again.";
+    // The beginning of these four.
+    static string AddDoneLost(string slots) => $"The belt mods of these slots were already gone from your game: {slots}.";
     // After option 1 with all 99 slots.
     public static string AddFull(object most) => $"You have all {most} slots. More isn't possible.";
     // The last line of option 1, after the part about the unpacked folder.
@@ -293,18 +319,44 @@ internal static class TextTable
 
     // The heading of this part.
     public const string FolderTitle = "YOUR UNPACKED FOLDER";
-    // Below FolderTitle.
-    public const string FolderWhat = $"You only need this if you install mods with {Tool}, which repacks the game's files from its unpacked folder.";
-    // Below that, when the belts are in the game.
-    public const string FolderPutIn = "The belt slots have to be in that folder too, or the next repack takes them out of your game.";
+    // This part and HOW TO COPY.txt are in very simple English, so that a translation program gets them right: short sentences, one step a line, always the same word for the same thing.
+    // Below FolderTitle, for everybody.
+    public const string FolderIs = $"Your unpacked folder is the folder where {Tool} puts the game's unpacked files.";
+    // Instead of FolderIs, only when FolderWhere follows: the program doesn't know the folder.
+    public const string FolderWhat = $"You only need this if you install mods with {Tool}. {FolderIs} Some files in your unpacked folder have to change too.";
+    // In front of FolderLate, when the steps take the belts out and the folder has belt mods in slots. Also in HOW TO COPY.txt, and at a start below WaitingHow. (Without the slot, a belt mod's files show no belt in the game:
+    // so the slots have to go in again first.)
+    public static string FolderTakes(string slots, bool one) => one
+        ? $"These steps also take the belt mod in slot {slots} out of your unpacked folder.\nDo you still want this belt mod? Then make sure you have its download before you do the steps.\nAfter the steps, start GRB Belts again, choose 1 to add the belt slots, and install the belt mod again."
+        : $"These steps also take the belt mods in slots {slots} out of your unpacked folder.\nDo you still want these belt mods? Then make sure you have their downloads before you do the steps.\nAfter the steps, start GRB Belts again, choose 1 to add the belt slots, and install the belt mods again.";
+    // Instead of FolderTakes, when the program can't read the game's own belts (StopGameBelts), so it can't tell which slots are empty. (Nothing about choice 1: a start stops before the menu then.)
+    public static string FolderTakesMaybe(string slots, bool one) => one
+        ? $"These steps also take out everything that's in slot {slots} in your unpacked folder.\nHave you put a belt mod into this slot, and do you still want it? Then make sure you have its download before you do the steps."
+        : $"These steps also take out everything that's in these slots in your unpacked folder: {slots}.\nHave you put belt mods into these slots, and do you still want them? Then make sure you have their downloads before you do the steps.";
+    // In front of the steps: they replace files. CopyNames follows in the next line, when there are files to copy.
+    public const string FolderLate = "Do these steps now, before you install or change another mod. If you install or change another mod first, you can lose the changes of that mod.";
+    // Below the steps: how things are, and what the steps are for. "The next repack takes the belt slots out" beside "You don't have to repack" had confused players. Also in HOW TO COPY.txt.
+    // The first of each pair is left out when a repack has to bring belt mods back: AddDoneLostCopy or CopyRepackLost says so then.
+    public const string FolderPlay = "The belt slots are already in your game, so you can play now. You don't have to repack.";
+    public const string FolderStay = $"{FolderSure} the belt slots stay in your game.";
+    // The same in option 3, where the belt's own files have to go in next, with a repack; FolderStayBeltName when the slot got a new name. Also in option 4, and where another mod's files need a repack.
+    public const string FolderPlayBelt = "The belt slots are already in your game, so you don't have to repack for this.";
+    public const string FolderStayBelt = "These steps make sure that the belt slots stay in your game at the next repack.", FolderStayBeltName = "These steps make sure that the belt slots and your slot's new name stay in your game at the next repack.";
+    // The same, after a slot got a new name with option 5.
+    public const string FolderPlayName = "The belt slots and your slot's new name are already in your game, so you can play now. You don't have to repack.";
+    public const string FolderStayName = $"{FolderSure} the belt slots and your slot's new name stay in your game.";
     // The same, after other mods' changes came back (ModsBack).
-    public const string FolderPutBack = "What came back has to be in that folder too, or the next repack takes it out of your game again.";
-    // The same, after a slot got a new name.
-    public const string FolderPutName = "The belt slots and the new name have to be in that folder too, or the next repack takes them out of your game.";
-    // Below that, after the belts were taken out (option 2).
-    public const string FolderTakeOut = "If the belt slots are in that folder, take them out there too, or the next repack brings them back.";
+    public const string FolderPlayBack = "The changes of your other mods are already back in your game, so you can play now. You don't have to repack.";
+    public const string FolderStayBack = $"{FolderSure} these changes and the belt slots stay in your game.";
+    // The same, after the belts were taken out (option 2).
+    public const string FolderPlayOut = "The belt slots are already out of your game, so you can play now. You don't have to repack.";
+    // Instead of FolderPlayOut, when something else has taken the belts out of the game: nobody has told the player RemoveFirst then, and a saved outfit may still have a belt that is gone. Also after a new start.
+    public const string FolderGoneOut = "The belt slots are already out of your game. You don't have to repack.";
+    // FolderStayOutBack: the files also bring what other mods got back in the game.
+    public const string FolderStayOut = $"{FolderSure} the belt slots don't come back.", FolderStayOutBack = $"{FolderSure} the changes of your other mods stay in your game and the belt slots don't come back.";
+    const string FolderSure = "These steps make sure that when you install another mod and repack later,";
     // The question for the folder, when it isn't in its usual place and the program doesn't remember another one from an earlier run.
-    public const string FolderWhere = "Paste the path of your unpacked folder. It's usually called Extracted and has the folders DataPC_patch_01.forge and DataPC_Resources_patch_01.forge in it. If you don't have one, press Enter:";
+    public const string FolderWhere = "Paste the path of your unpacked folder, then press Enter. Your unpacked folder is usually called Extracted. These two folders are in it: DataPC_patch_01.forge and DataPC_Resources_patch_01.forge. If you don't have an unpacked folder, press Enter without a path:";
     // The same question in option 4, when the program has found the folder.
     public static string FolderRight(string folder) => $"Your unpacked folder is {Whole(folder)}. Press Enter if that's right, or paste another path:";
     // The path wasn't right. The question comes three times in all.
@@ -325,12 +377,12 @@ internal static class TextTable
     public static string FolderAlready(string folder) => $"The belt slots are in {Whole(folder)} already. There's nothing to copy.";
     // Nothing to do, after the belts were taken out.
     public static string FolderNoBelts(string folder) => $"There are no belt slots in {Whole(folder)}. You don't have to do anything.";
-    // The files are written, when it is one.
+    // The files are written, when it is one. FolderLate follows, then the steps (CopyNames to CopyDeleteThere), then FolderPlay and FolderStay or one of the pairs below them.
     public static string FolderReadyOne(string size) => $"One file ({size}) is ready for your unpacked folder.";
     // The files are written.
     public static string FolderReady(object count, string size) => $"{count} files ({size}) are ready for your unpacked folder.";
-    // Below that. The steps CopyFolders and CopyDeleteToo follow, then CopyNoRepack.
-    public const string FolderBefore = "Do this now, before you install or change any other mod, and before you repack. It's made for your unpacked folder as it is right now, so doing it later could undo a mod you've added since:";
+    // The same, when there are only files to delete.
+    public const string FolderReadyList = "Some files in your unpacked folder have to be deleted.";
     // Something went wrong in this part. The problem is one of the Stop texts, always without StopNothing, because the game's files are done by then. StopCode follows below.
     public static string FolderFailed(string problem) => $"That didn't work: {problem}";
     // The same, when HOW TO COPY.txt or DELETE THESE FILES.txt couldn't be written. The code is DISK.
@@ -338,29 +390,28 @@ internal static class TextTable
     // Below that.
     public static string FolderFailedAt(string folder) => $"Your unpacked folder is {Whole(folder)}.";
     // Below that, when the belts are in the game.
-    public const string FolderFailedIn = "The belt slots are in your game, but the next repack from that folder can take them out. Fix this first. Then start this program again and choose 4 in the menu.";
+    public const string FolderFailedIn = "The belt slots are in your game now. First fix this problem.\nThen start this program again and choose 4 in the menu.\nIf you don't, the next repack from your unpacked folder can take the belt slots out of your game.";
     // Below that, after the belts were taken out.
-    public const string FolderFailedOut = "The belt slots are out of your game, but the next repack from that folder can bring them back. Fix this first. Then start this program again and choose 2 in the menu.";
-    // The last question of this part, below the steps.
-    public const string FolderCheckAsk = "Press Enter when you're done, and I'll check it. To do it another time, type: later";
+    public const string FolderFailedOut = "The belt slots are out of your game now. First fix this problem.\nThen start this program again and choose 2 in the menu.\nIf you don't, the next repack from your unpacked folder can put the belt slots back into your game.";
+    // The last question of this part, below the steps: two lines. HOW TO COPY.txt quotes the beginning of the first one (CopyCheck).
+    public const string FolderCheck = "When you're done, press Enter. Then I check your unpacked folder.";
+    public const string FolderCheckAsk = "To do these steps another time, type the English word: later";
     // After Enter: all files are there.
     public static string FolderArrived(object count, string folder) => count is 1 ? $"The file is in {Whole(folder)}." : $"All {count} files are in {Whole(folder)}.";
     // After Enter, once the belts were taken out: nothing of them is left in the folder.
     public static string FolderClean(string folder) => $"The belt slots are out of {Whole(folder)} now.";
-    // After Enter: some files aren't there, or are others than those to copy. FolderCheckAsk comes again.
-    public static string FolderMissing(object missing, object count, string folder, string file) => $"{(count is 1 ? "The file" : $"{missing} of the {count} files")} {(missing is 1 ? "isn't" : "aren't")} in {Whole(folder)} yet, or the old {(missing is 1 ? "one is" : "ones are")} still there. {(missing is 1 ? "This is the file:" : "One of them is")} {Whole(file)}. {(count is 1 ? "Copy it again, and replace the old one if Windows asks. If you've copied it already, check if it went into another folder." : "Copy the files again, and replace the old ones if Windows asks. If you've copied them already, check if they went into another folder.")}";
-    // After Enter: some of the files these were to replace have changed since, so a mod has gone in. The files were made again. FolderCheckAsk comes again.
-    public static string FolderChanged(object count) => $"Your unpacked folder has changed since I made these files, probably because of a new mod. The old files could undo that mod, so I've made new ones ({count}). Copy those, please.";
-    // After Enter: all were copied, but the folder still needs others, for example because a new mod wins over them. The files were made again. FolderCheckAsk comes again.
-    public static string FolderAgain(object count) => $"Your unpacked folder needs some more files ({count}), probably because of a new mod. Copy them too, please.";
-    // Behind FolderChanged or FolderAgain, when there are files to delete as well.
-    public static string FolderListToo(string list) => $"Then delete the files that {list} lists.";
-    // After Enter: some files of the list are still there. FolderCheckAsk comes again.
+    // After Enter: some files aren't there, or are others than those to copy. FolderCheckAsk comes again, after the steps when they are new ones.
+    public static string FolderMissing(object missing, object count, string folder, string file) => $"{(count is 1 ? "The file" : $"{missing} of the {count} files")} {(missing is 1 ? "isn't" : "aren't")} in {Whole(folder)} yet, or the old {(missing is 1 ? "file is" : "files are")} still there. {(missing is 1 ? "This is the file:" : "One of them is")} {Whole(file)}. Do the steps again. If Windows asks, choose Replace. If that doesn't help, check if you pasted {(count is 1 ? "the file" : "the files")} into the wrong folder.";
+    // After Enter: some of the files these were to replace have changed since, so a mod has gone in. The files were made again. The new steps follow, then FolderCheckAsk.
+    public static string FolderChanged(object count) => $"Your unpacked folder has changed since I made these files. A new mod is probably the reason. The files don't fit any more, so I've made new files ({count}). Do the steps again:";
+    // After Enter: all were copied, but the folder still needs others, for example because a new mod wins over them. The files were made again. The new steps follow, then FolderCheckAsk.
+    public static string FolderAgain(object count) => $"Your unpacked folder needs more files ({count}). A new mod is probably the reason. Do the steps again:";
+    // After Enter: some files of the list are still there. FolderCheckAsk comes again, after the steps when they are new ones.
     public static string FolderLeft(object left, string file) => left is 1 ? $"1 of the files on the list is still there: {Whole(file)}." : $"{left} of the files on the list are still there, such as {Whole(file)}.";
     // After Enter: something has one of the files open. FolderCheckAsk comes again.
     public const string FolderBusy = "Something is still using the files. Wait a moment, then press Enter again.";
     // After "later" at FolderCheckAsk.
-    public const string FolderLater = "OK. Do it before you install another mod or repack. If you start this program again, it shows you where the steps are.";
+    public const string FolderLater = "OK. Do the steps before you install or change another mod, and before you repack.\nDo you want to know where the steps are? Start this program again. It shows you.";
     // Only for the command line "files", when there are no belts to write files for.
     public const string FolderNotYet = "The belt slots aren't in your game, or a part of them is missing. Add or repair them first. Nothing was written.";
     // After this part, but not in option 4: when there is a backup or files for the unpacked folder. They are listed below it.
@@ -381,7 +432,7 @@ internal static class TextTable
     // First thing after choosing 2.
     public const string RemoveWhat = "This takes out the whole Belts category: the belt slots, their names, the belt mods in them, Belt Basic and Belt Raid. If you add the belt slots again later, you have to install the belt mods again too.";
     // Below that.
-    public const string RemoveFirst = "First put on Belt (standard) in the game: on your character, and in every saved loadout that has another belt from the Belts menu, also Belt Basic or Belt Raid. A loadout with a missing belt may break.";
+    public const string RemoveFirst = $"First put on {GameStandard} in the game. To do that, open CUSTOMIZE, then GEAR SKINS, then {GameCategory}. Do the same in every outfit you've saved in CUSTOMIZE that has {GameBasic}, {GameRaid} or a belt from a slot. You can't wear these belts once they're out of the game.";
     // Below that.
     public const string RemoveNoStart = "If the game won't start any more, skip that step.";
     // The question after that.
@@ -435,7 +486,7 @@ internal static class TextTable
     // ================= Option 3: a belt mod for a slot =================
 
     // First thing after choosing 3.
-    public const string ConvertWhat = $"This makes a belt mod ready for a slot. Your download isn't changed. You need {Tool} to put the new files into the game afterwards.";
+    public const string ConvertWhat = $"This makes a belt mod ready for a slot. Your download isn't changed. You need {Tool} 1.3.7 or newer to put the new files into the game afterwards.";
     // Below that.
     public const string ConvertUnpack = $"Unpack the download (the .zip) first, into a folder of its own. Then give that folder, not {Tool}'s unpacked folder.";
     // The question after that.
@@ -483,6 +534,8 @@ internal static class TextTable
     public static string VersionCommon(string parts) => $"All versions have: {parts}.";
     // In details.txt: the table a version comes from, when the belt is one row of it.
     public static string VersionRow(object row, string table) => $"row {row} of {table}";
+    // The same for several rows, in LeftMissing.
+    public static string VersionRows(string rows, string table) => $"rows {rows} of {table}";
     // Below that list, as a note, when something in the download couldn't be used.
     public static string VersionMissing(string details) => $"Is the version you want missing? The reason is in {details}.";
     // Above that list, when the author's own program shows the belt's parts by a menu in the game.
@@ -567,7 +620,7 @@ internal static class TextTable
     // Behind OutputAsk, when the program has no folder to offer.
     public const string OutputPaste = "Paste the path of a new folder, or press Enter to stop:";
     // After ConvertLooking, when the unpacked folder has the belts and the game doesn't. ConvertNothing follows, and it ends.
-    public const string NeedRepack = $"The belt slots aren't in your game, but they are in your unpacked folder. Repack with {Tool} first, then start this program again.";
+    public const string NeedRepack = $"The belt slots aren't in your game, but they are in your unpacked folder.\n{RepackNotUpdated}\nIf not, {RepackTwo}. After that, start this program again. If the belt slots still aren't in your game, choose 1 in the menu.";
     // The slot isn't in the game yet, because no belts are. NeedAddAll comes next.
     public const string NeedBelts = "Your game doesn't have any belt slots.";
     // The slot isn't in the game yet, the others are. NeedAddOne comes next.
@@ -602,6 +655,8 @@ internal static class TextTable
     public static string NeedDone(string slot) => $"{slot} is in your game now.";
     // Instead of NeedDone, when the slot has just been added and got a name too.
     public static string NeedDoneNamed(string slot, string name) => $"{slot} is in your game now, and it's called '{name}'.";
+    // The same, when it had another name and gets its usual one back.
+    public static string NeedDoneBack(string slot) => $"{slot} is in your game now, and it has its usual name again.";
     // Below that, when the belt's files are written and the part about the unpacked folder comes first.
     public const string ConvertMade = "The belt's files are ready too. Before you install them, there's one more step:";
     // The same as NeedDone, when the slot was there and only got another name.
@@ -632,18 +687,20 @@ internal static class TextTable
     // Behind each of the three steps in between.
     public const string InstallUnpackFirst = "Do this before you copy the belt, or the next repack breaks your game.";
     // The step for the files, when it knows the unpacked folder.
-    public static string InstallCopy(string folder) => $"Copy the DataPC folders next to this text file into {folder}. If Windows asks, replace the files. Don't rename any files.";
+    public static string InstallCopy(string folder) => $"Don't rename any files. {InstallFolders} into {folder}. If Windows asks, choose Replace.";
     // The step for the files, when it knows no unpacked folder.
-    public const string InstallCopyYours = "Copy the DataPC folders next to this text file into your unpacked folder. If Windows asks, replace the files. Don't rename anything else.";
+    public const string InstallCopyYours = $"Don't rename anything else. {InstallFolders} into your unpacked folder. If Windows asks, choose Replace.";
+    // In both.
+    const string InstallFolders = "Next to this text file, there are folders with names that begin with DataPC. Copy these folders";
     // The step before the one for the files, when the player's own number of that folder isn't known.
     public static string InstallRename(string folder) => $"Step 2 gives you a folder called {folder}. The number in front can be another one on your PC. If it is, find this folder next to this text file and give it the same name as yours:{"\r\n"}   DataPC_patch_01.forge\\Extracted\\{folder}";
     // The step for the repack.
-    public const string InstallRepack = $"With {Tool}, repack in this order: TEAMMATE_Template.data, DataPC_patch_01.forge, DataPC_Resources_patch_01.forge.";
+    public const string InstallRepack = $"Repack these three with {Tool} 1.3.7 or newer, in this order:\r\n   first TEAMMATE_Template.data\r\n   then DataPC_patch_01.forge\r\n   then DataPC_Resources_patch_01.forge";
     // The last step.
-    public static string InstallPick(string slot) => $"In the game, open GEAR, go to Belts and pick {slot}.";
+    public static string InstallPick(string slot) => $"Open {GameWhere} Pick {slot}.";
     // Below the steps and the line about the colour.
     public const string InstallStaying = "Leave the belt's files in your unpacked folder, or the next repack takes the belt out again.";
-    // Below that. CopyNotFresh follows, when it knows the unpacked folder: else InstallNever has said it.
+    // Below that. CopyNotFresh follows, when the program knows the unpacked folder: else InstallNever has said it.
     public const string InstallTwice = "Do you also have this belt on another item, like an eye colour? You can keep that, but don't wear both, or you see the belt twice.";
     // Instead of InstallTwice, for a version with every accessory: once the steps that EverySteps names are done, the other belt has no pistol, or has it in the wrong place.
     public const string InstallTwiceEvery = "Do you also have this belt on another item, like an eye colour? You can keep that, but don't wear it any more. Its pistol can be gone or in the wrong place.";
@@ -657,49 +714,59 @@ internal static class TextTable
     // The heading, after the belts were taken out (option 2).
     public const string CopyTitleOut = "HOW TO TAKE THE BELT SLOTS OUT OF YOUR UNPACKED FOLDER";
     // Below the heading.
-    public const string CopyBackup = "Want to be able to go back? Copy the two .forge folders in your unpacked folder to another place first.";
+    public const string CopyWhen = "Do these steps before you install or change another mod, and before you repack.";
     // Below that, only in the file.
-    public const string CopyWhen = "Do this before you install or change any other mod, and before you repack. If you've installed another mod since GRB Belts made these files, start GRB Belts first. It then makes new ones that fit.";
-    // The step for the files, when both folders have some. Also in the window, below FolderBefore. CopyFrom, CopyInto and CopyReplace follow below it.
-    public static string CopyFolders(string folders) => $"Copy the folders {folders}";
-    // The step for the files, when only one folder has some. Also in the window, below FolderBefore. CopyFrom, CopyInto and CopyReplace follow below it.
-    public static string CopyFolder(string folder) => $"Copy the folder {folder}";
-    // Below the step for the files, in front of the path.
-    public const string CopyFrom = "from";
-    // Below that, in front of the path.
-    public const string CopyInto = "into";
-    // Below the two paths.
-    public const string CopyReplace = "If Windows asks, replace the files. Don't rename anything.";
-    // The step for files that have to go, when there are some, after the step for the files. Also in the window, below FolderBefore.
-    public static string CopyDeleteToo(string list) => $"Then delete the files that {list} lists from your unpacked folder. The list is in the folder you copied from.";
-    // The same, when there is nothing to copy. CopyFolderIs and CopyListIs follow below it, with the two paths.
-    public const string CopyDelete = "Delete the files on the list from your unpacked folder:";
-    // Below CopyDeleteToo and CopyDelete, only in the window: it says where the player finds CopyDeleteLine.
-    public static string CopyDeleteHow(string file) => $"If there are many, {file} beside that list has a command that deletes them for you.";
-    // Below the steps, only in the file, when the list has the program's copy of this file of the game.
-    public static string CopyDeleteOwn(string file) => $"One of the files on the list has a name from the game: {file}. It's a copy that GRB Belts made, so you can delete it too. The game's own file is in another place and stays.";
-    // Below the steps, only in the file, when there is a list. The line CopyDeleteLine follows.
-    public const string CopyDeleteWindows = "If there are many files on the list, Windows can delete them for you. They don't go into the recycle bin. Open the folder with DELETE THESE FILES.txt in Windows File Explorer, type powershell into the address bar at the top and press Enter. Paste this command and press Enter. It's done when the folder's path appears again. Then close that window.";
+    public const string CopyChanged = $"{CopyNew}\nAre there no new files? Then choose 4 in the menu. If there's no 4 in the menu, do what the window tells you.";
+    // The same, after the belts were taken out. (After a repack that put them back into the game, a start doesn't make such files again.)
+    public const string CopyChangedOut = $"{CopyNew}\nDoes the window say THE BELT SLOTS ARE IN PLACE, or are there no new files? Then choose 2 in the menu. If there's no 2 in the menu, the belt slots are already out of your unpacked folder. Then you don't have to do these steps.";
+    const string CopyNew = "Did you install or change a mod after GRB Belts made these files?\nThen don't use these files. Start GRB Belts again. It makes new files when it starts.";
+    // Below that, only in the file.
+    public const string CopyBackup = "Do you want a backup?\nThen first copy these two folders from your unpacked folder to another folder: DataPC_patch_01.forge and DataPC_Resources_patch_01.forge.";
+    // In front of the steps, when there are files to copy. Also in the window, below FolderLate.
+    public const string CopyNames = "Don't rename the folders or the files.";
+    // The steps, one a line, with a number in front. Also in the window. The first one, with the path of the folder this program has made below it.
+    public const string CopyOpen = "Open this folder in Windows File Explorer:";
+    // When both folders have files.
+    public static string CopyFolders(string folders) => $"Copy these two folders: {folders}.";
+    // When only one folder has files.
+    public static string CopyFolder(string folder) => $"Copy this folder: {folder}.";
+    // With the path of the unpacked folder below it.
+    public const string CopyOpenInto = "Open your unpacked folder:";
+    // After CopyFolders.
+    public const string CopyPasteAll = "Paste the two folders there. If Windows asks, choose Replace.";
+    // After CopyFolder.
+    public const string CopyPaste = "Paste the folder there. If Windows asks, choose Replace.";
+    // When there are files to delete, with the path of DELETE THESE FILES.txt below it.
+    public const string CopyOpenList = "Open this list of files:";
+    // After that, when the unpacked folder's path stands in a step above.
+    public const string CopyDelete = "Delete the files on this list from your unpacked folder.";
+    // The same when it doesn't, with that path below it.
+    public const string CopyDeleteThere = "Delete the files on this list. They're in your unpacked folder:";
+    // Below the steps, only in the window: it says where the player finds CopyDeleteLine.
+    public static string CopyDeleteHow(string file) => $"Are there many files on the list? Then open {file}. It's in the same folder as the list.\nIt has a command that deletes the files for you.";
+    // In front of the steps, only in the file, when the list has a copy of this file of the game: this program's, or a mod's that is the same. With the number of the step that opens the list.
+    public static string CopyDeleteOwn(string file, object step) => $"One of the files on the list in step {step} has a name from the game: {file}.\nYou can delete it like the other files. It's only a copy that GRB Belts or another mod made.\nThe game's own file stays in DataPC.forge.";
+    // Below the steps, only in the file, when there is a list: steps of their own, with the number of the step they stand for.
+    public static string CopyDeleteWindows(object step) => $"Are there many files on the list? Then Windows can delete them for you.\nWindows deletes the files forever. They don't go into the recycle bin.\nDo these steps instead of step {step}:";
+    public const string CopyDeleteOpen = "Open the folder with DELETE THESE FILES.txt in Windows File Explorer.";
+    public const string CopyDeleteShell = "Click the address bar at the top. Type powershell and press Enter. A new window opens.";
+    // The line CopyDeleteLine follows below it.
+    public const string CopyDeletePaste = "Paste this command into the new window and press Enter:";
+    public const string CopyDeleteEnd = "Wait until you see the folder's path again. Then close the new window.";
     // The line itself. It mustn't have a sign that chat programs eat or change, such as _ * ~ or `, because players send each other such lines.
     public const string CopyDeleteLine = "Get-Content -Encoding UTF8 'DELETE THESE FILES.txt' | ForEach-Object { Remove-Item -LiteralPath $PSItem }";
-    // Below that, only in the file.
-    public const string CopySearch = $"To find a file, use Windows File Explorer. The search in {Tool} doesn't look into subfolders.";
-    // Below CopyDelete, in front of the unpacked folder's path.
-    public const string CopyFolderIs = "folder";
-    // Below that, in front of the list's path.
-    public const string CopyListIs = "list";
-    // Below the steps, only in the file.
-    public const string CopyRepack = "You don't have to repack now. The next time you install a mod, repack as always.";
-    // The same, when a repack brings belt mods back into their slots.
-    public static string CopyRepackLost(string slots) => $"Then repack to get the belt mods of these slots back: {slots}. If they aren't back after that, install them again.";
-    // Below the steps, only in the window. Not when a repack brings belt mods back.
-    public const string CopyNoRepack = "You don't have to repack now.";
-    // Below the steps, only in the file.
-    public const string CopyCheck = "When you're done, press Enter in GRB Belts, or start it again. It checks that everything is in its place.";
+    // The last line of the file.
+    public const string CopySearch = $"Do you want to search for a file? Use Windows File Explorer. The search in {Tool} doesn't look into subfolders.";
+    // Below the steps, only in the file, after FolderPlay and FolderStay or one of the pairs below them.
+    public const string CopyRepack = "When you install your next mod, repack as usual.";
+    // Instead of all these, when a repack brings belt mods back into their slots.
+    public static string CopyRepackLost(string slots) => $"{RepackNotUpdated}\nIf not, wait until GRB Belts has checked your unpacked folder. Then {RepackTwo}. This brings back the belt mods of these slots: {slots}. If they don't come back, install them again.";
+    // Below the steps, only in the file. It quotes the beginning of FolderCheck.
+    public const string CopyCheck = "When you're done, let GRB Belts check your unpacked folder:\n  - Does GRB Belts still show \"When you're done, press Enter\"? Then press Enter.\n  - Have you closed GRB Belts, or typed the word \"later\"? Then start GRB Belts again. It checks your unpacked folder before it shows the menu.";
     // Below that, only in the file. Not after the belts were taken out.
-    public const string CopyStaying = "Leave the belt slots' files in your unpacked folder, or the next repack takes the belt slots out of your game.";
-    // Below that, only in the file (CopySearch is the last line there). Also the last line of HOW TO INSTALL.txt, when it knows the unpacked folder.
-    public const string CopyNotFresh = "You can unpack the game's two .forge files again. Follow the steps in README.txt, under UNPACKING THE TWO .FORGE FILES AGAIN, or you lose the original files that your mods have replaced.";
+    public const string CopyStaying = "Don't delete the belt slots' files from your unpacked folder later.\nIf you do, the next repack takes the belt slots out of your game.";
+    // Below that, only in the file (CopySearch is the last line there). Also the last lines of HOW TO INSTALL.txt, when it knows the unpacked folder.
+    public const string CopyNotFresh = "Do you want to unpack the two .forge files again? First read README.txt, under UNPACKING THE TWO .FORGE FILES AGAIN.\nDo the steps there. If you unpack the two .forge files without these steps, you lose the original files that your mods replaced.";
 
     // ================= Notes: lines that begin with "Note:" =================
 
@@ -766,15 +833,15 @@ internal static class TextTable
     // Your unpacked folder: several broken files.
     public static string NoteUnread(object count, string forge, string details) => $"{count} files in your {forge} folder can't be read. They stay as they are. (Their names are in {details}.)";
     // Your unpacked folder: two files with one number, and the belts need one of them.
-    public static string NotePairNeeded(string details) => $"The belt slots need a file that's in your unpacked folder twice, so don't copy anything yet. If I ask you to press Enter when you're done, type the word later. Then close this program. Keep the file from the mod you want and move the other one out of the folder. Then start this program again and choose 4 in the menu. If you're not sure, ask for help first. (Their names are in {details}.)";
+    public static string NotePairNeeded(string details) => $"The belt slots need a file that's in your unpacked folder twice, so don't copy anything yet. If I ask you to press Enter when you're done, type the word later. Then close this program. Keep the file from the mod you want and move the other one out of the folder. Then start this program again and choose 4 in the menu. If you're not sure, first {AskHelpIn}. (Their names are in {details}.)";
     // The same for several files.
-    public static string NotePairsNeeded(object count, string details) => $"The belt slots need {count} files that are in your unpacked folder twice, so don't copy anything yet. If I ask you to press Enter when you're done, type the word later. Then close this program. Of each two, keep the file from the mod you want and move the other one out of the folder. Then start this program again and choose 4 in the menu. If you're not sure, ask for help first. (The list is in {details}.)";
+    public static string NotePairsNeeded(object count, string details) => $"The belt slots need {count} files that are in your unpacked folder twice, so don't copy anything yet. If I ask you to press Enter when you're done, type the word later. Then close this program. Of each two, keep the file from the mod you want and move the other one out of the folder. Then start this program again and choose 4 in the menu. If you're not sure, first {AskHelpIn}. (The list is in {details}.)";
     // Your unpacked folder: two files with one number that the belts don't need.
     public static string NotePairsOne(string details) => $"Two files in your unpacked folder have the same number. The belt slots don't need them, so you don't have to do anything. (Their names are in {details}.)";
     // Your unpacked folder: several such pairs.
     public static string NotePairs(object count, string details) => $"{count} pairs of files in your unpacked folder have the same number. The belt slots don't need them, so you don't have to do anything. (The list is in {details}.)";
     // Your unpacked folder: it holds other files than the game does, and there are files to copy.
-    public const string NoteUnlike = "Your unpacked folder isn't the same as your game right now. That's normal if you've copied mods in since your last repack. If not, ask for help before you repack.";
+    public const string NoteUnlike = $"Your unpacked folder isn't the same as your game right now. That's normal if you've copied mods in since your last repack. If not, don't repack, and {AskHelpIn}.";
     // Your unpacked folder: a file such as TEAMMATE_Template.data is there as a file and unpacked further, and only the file has these changes. TwiceAsk, TwiceFirst or TwiceMenu follows.
     public static string TwiceOnly(string files, object count, string names) => $"{files} is in your unpacked folder twice, as a file and as an unpacked folder. {(count is 1 ? "1 change of your mods is" : $"{count} changes of your mods are")} only in the file: {names}. If you repack the folder, you lose {(count is 1 ? "it" : "them")}.";
     // The question below it.
@@ -784,7 +851,11 @@ internal static class TextTable
     // The same above the menu, where choice 4 is right below.
     public const string TwiceMenu = "If you didn't take that mod out yourself, choose 4 before you repack. There you can keep what's only in the file.";
     // The same: both have these changes, but not the same ones.
-    public static string TwiceOther(string files, string names) => $"{files} is in your unpacked folder twice, as a file and as an unpacked folder. These changes of your mods aren't the same in both: {names}. After a repack, your game has the ones from the folder. That's right if you've just copied a mod into it. If not, ask for help before you repack.";
+    public static string TwiceOther(string files, string names) => $"{files} is in your unpacked folder twice, as a file and as an unpacked folder. These changes of your mods aren't the same in both: {names}. After a repack, your game has the ones from the folder. That's right if you've just copied a mod into it. If not, don't repack, and {AskHelpIn}.";
+    // Your unpacked folder, and above the menu: other mods' changes that came back into the game (ModsBack), and files of these mods aren't in the folder.
+    public static string NoteBackLeft(string names, bool one) => one
+        ? $"I couldn't put this change of another mod into your unpacked folder: {names}. Files of that mod are missing there. The next repack would take the change out of your game again. Install that mod again before you repack."
+        : $"I couldn't put these changes of your other mods into your unpacked folder: {names}. Files of these mods are missing there. The next repack would take the changes out of your game again. Install these mods again before you repack.";
     // Your unpacked folder: a file that is unpacked further, but not all of it is there.
     public static string NoteNotWhole(string file, string details) => $"You've unpacked {file}, but its folder isn't complete. A repack from it would break the game, so move that folder somewhere else. If a mod has put files into it, first copy the files I give you, if there are any. Then unpack {file} again (but not the two .forge files), and copy the mod's files from the folder you moved into the new one. ({details} says where it is.)";
     // Your unpacked folder: a folder from an older unpack that the belts can't go into.
@@ -802,7 +873,7 @@ internal static class TextTable
     // The beginning of both. The files that this program gives for the folder were made for it as it is now, and a repack without them takes the belts out.
     static string NoteWrongFolderIs(string wrong) => $"A mod's files are in the wrong folder, so the mod doesn't work: {Whole(wrong)}. If I also tell you to copy files, or to choose 4 in the menu, do that first.";
     // The end of both.
-    static string NoteWrongFolderEnd(string file, string? made) => $"Leave a readme or pictures where they are. If Windows asks if you want to replace a file, skip it, don't repack and ask for help. Once the mod's files are out of the wrong folder, delete that folder, because repacking it can break your game. {(made is null ? "" : $"You've already repacked the wrong folder, so also delete the file {made}. It's in the folder DataPC_patch_01.forge in your unpacked folder. ")}Then repack {file}, then DataPC_patch_01.forge.";
+    static string NoteWrongFolderEnd(string file, string? made) => $"Leave a readme or pictures where they are. If Windows asks if you want to replace a file, skip it, don't repack and {AskHelpIn}. Once the mod's files are out of the wrong folder, delete that folder, because repacking it can break your game. {(made is null ? "" : $"You've already repacked the wrong folder, so also delete the file {made}. It's in the folder DataPC_patch_01.forge in your unpacked folder. ")}Then repack {file}, then DataPC_patch_01.forge.";
     // The same places: such a file is still there, but no mod's files are left in the folder it was made of.
     public static string NoteWrongFile(string made) => $"In your unpacked folder, the folder DataPC_patch_01.forge has the file {made}. It was made by repacking a wrong folder. Delete this file before you repack again.";
 
@@ -817,7 +888,7 @@ internal static class TextTable
     // Code CRASH: a mistake in the program itself. It has no STOPPED in front; StopCode follows below.
     public const string StopCrash = "SOMETHING WENT WRONG. Start this program again before you play. It checks the belt slots and tells you what to do.";
     // Code DISK: Windows couldn't read or write a file.
-    public const string StopDisk = $"A file couldn't be read or written. If {Tool} is unpacking or repacking, let it finish. Close the game's launcher, then start this program again.";
+    public const string StopDisk = $"A file couldn't be read or written.\n{StopWait}\nClose the game's launcher. Then start this program again.\n{StopAgain}";
     // Code FOLDER: the folder was given on the command line.
     public static string StopNotGame(string folder) => $"'{Whole(folder)}' isn't the game folder. The right one has DataPC.forge and DataPC_patch_01.forge in it.";
     // Code FOLDER: no right answer to FindAsk. StopNothing follows.
@@ -829,9 +900,16 @@ internal static class TextTable
     // Code TWICE: at the start, right after StartGameFolder.
     public const string StopTwice = "This program is already open in another window. Use that one, or close it first.";
     // Code BUSY: whenever it reads the game's files (after FoundLooking, AddReading or ConvertLooking), and while a file is changed.
-    public static string StopBusy(string file) => $"{file} is in use. If {Tool} is unpacking or repacking, let it finish. Close the game and its launcher, then start this program again. If you get this message again, close {Tool} too, but not while it's unpacking or repacking.";
-    // Code BUSY: the file was changed between reading and writing.
-    public static string StopBusyChanged(string file) => $"Something else has just changed {file}. If {Tool} is unpacking or repacking, let it finish. Close the game and its launcher, then start this program again.";
+    public static string StopBusy(string file) => $"{file} is in use.\n{StopWait}\nClose the game and its launcher. Then start this program again.\n{StopAgain}\n";
+    // In StopBusy, StopDisk, StopFolderWrite, StopCantOpen, StopMeanwhile and StopBusyChanged; and the end of the first four. (Behind the last line break StopNothing or ConvertNothing gets a line of its own.)
+    const string StopWait = $"Is {Tool} unpacking or repacking? Then wait until it has finished.";
+    const string StopAgain = $"Do you get this message again? Then close {Tool}, but first wait until it has finished unpacking or repacking.";
+    // Option 3, code BUSY: after ConvertComparing, a file in the unpacked folder or in a folder made for another slot; or one of the game's two files, when it can't be read any more. ConvertNothing follows.
+    public static string StopCantOpen(string file) => $"I couldn't open {file}. Another program may be using it.\n{StopWait}\nThen start this program again.\n{StopAgain}\n";
+    // Code MEANWHILE: something else has written one of the game's two files right after this program. Nothing follows: it says itself what to do.
+    public static string StopMeanwhile(string file) => $"Another program changed {file} at the same time as this program. Don't play yet.\n{StopWait}\nThen start this program again. It checks the belt slots and tells you what to do.";
+    // Code BUSY: one of the game's two files was changed between reading and writing. StopNothing follows, or StopOneDone.
+    public static string StopBusyChanged(string file) => $"Something else has just changed {file}.\n{StopWait}\nClose the game and its launcher. Then start this program again.\n";
     // Code ACCESS: options 1, 2, 3 and 5 and after "back", before WritePlan or while a file is changed. StopNothing follows, when it is so.
     public const string StopAccess = "Windows doesn't let this program change your game folder. Close this window, right-click grb-belts.exe and choose \"Run as administrator\".";
     // Code SPACE: the disk the game is on. Options 1, 2, 3 and 5 and after "back", before WritePlan; StopNothing follows. Also while the files for the unpacked folder are made: it stands in FolderFailed then.
@@ -847,9 +925,11 @@ internal static class TextTable
     // Code OODLE: the game's version is another one. The first thing after FoundLooking, AddReading or ConvertLooking. StopNothing follows.
     public const string StopVersion = "This program doesn't fit your version of the game. Update the game first. Is it up to date already? Then you need a newer version of this program.";
     // Code OODLE: at the same moment.
-    public static string StopNoDll(string file) => $"The game's file {file} isn't in your game folder. Let Ubisoft Connect or Steam verify the game's files. That takes your mods out, so install them again afterwards.";
+    public static string StopNoDll(string file) => $"The game's file {file} isn't in your game folder.\n{StopVerify}\n";
+    // At the end of the texts that send the player to verify the files: that takes everything out of the two files.
+    const string StopVerify = "Let Ubisoft Connect or Steam verify the game's files. That takes your mods out of the game, and the belt slots too.\nInstall your mods again afterwards. Then start this program again. If you had belt slots, it tells you how to get them back.";
     // Code OODLE: at the same moment.
-    public const string StopBadDll = "Windows couldn't load one of the game's files, though the file itself is fine. A virus scanner may be blocking it. Restart your PC and try again. If that doesn't help, ask for help.";
+    public const string StopBadDll = $"Windows couldn't load one of the game's files, though the file itself is fine. A virus scanner may be blocking it. Restart your PC and try again. If that doesn't help, {AskHelpIn}.";
     // Code BACKUP: the input ended at the question for the folder (Ctrl+Z, or a script). StopNothing follows.
     public const string StopNoBackupFolder = "You didn't give a folder for the backup.";
     // Code BACKUP: while the backup was made or compared. The reason is BackupReasonLacks, BackupReasonOlder, BackupReasonWrong, or Windows' own words. StopNothing follows.
@@ -865,9 +945,25 @@ internal static class TextTable
     // Behind whatever stopped it at the second of the two files. The number is the option to choose then.
     public static string StopOneDone(string number) => $"Only one of the two game files is done, so don't play yet. Start this program again. When it asks \"What do you want to do?\", type {number}.";
     // Code FORGE: when it reads the game's files (after FoundLooking, AddReading or ConvertLooking). The texts from here to StopColumn come at the same moment, unless they say another one.
-    public static string StopNoForge(string file) => $"There's no {file} in your game folder. Let Ubisoft Connect or Steam verify the game's files, then install your mods again.";
-    // Code FORGE: one of the two game files. StopNothing follows.
-    public static string StopOddForge(string file) => $"{file} is damaged, or it was built in a way this program doesn't know. If you've repacked it with {Tool}, repack it again. If not, let Ubisoft Connect or Steam verify the game's files, then install your mods again. If that doesn't help, ask for help.";
+    public static string StopNoForge(string file) => $"There's no {file} in your game folder.\n{StopVerify}\n";
+    // Code FORGE: one of the game's big files. The steps follow: OddRepacked with ForgeSteps, OddNot with OddSteps, then ForgeElse.
+    public static string StopOddForge(string file) => $"{file} is damaged, or it was built in a way this program doesn't know.";
+    public const string OddRepacked = $"Have you repacked it with {Tool}? Then do these steps:";
+    public const string OddNot = "If you haven't repacked it, the game's files have to be verified. That takes your mods out of the game, and the belt slots too.\nDo these steps:";
+    public static readonly string[] OddSteps = ["Let Ubisoft Connect or Steam verify the game's files.", "Install your mods again.", "Start this program again. If you had belt slots, it tells you how to get them back."];
+    // Code FORGE: the number of files that is written in the file is higher than what is in it. ForgeSteps and ForgeElse follow.
+    public static string StopCounted(string file) => $"{file} says that it has more files in it than it really has. {Tool} versions before 1.3.7 can cause that.\nDo these steps:";
+    // The steps for a file that has to be repacked. With another of the game's big files at fault, that one is copied too.
+    // unpack: a new unpack is safe. Version 1.3.7 goes by what is in the file and not by the wrong number (read in its code). What it does with a file that is really damaged isn't known.
+    public static string[] ForgeSteps(string file, bool unpack) => [
+        $"Copy {(file is "DataPC_patch_01.forge" or "DataPC_Resources_patch_01.forge" ? "" : $"{file}, ")}DataPC_patch_01.forge and DataPC_Resources_patch_01.forge from the game folder to another folder.\nIf something goes wrong, copy them back.",
+        $"Get {Tool} 1.3.7 or newer.",
+        $"Do you put mods into TEAMMATE_Template.data? Then read README.txt, under WHICH VERSION OF {Tool.ToUpperInvariant()}.\nIt says what to do with mod files that have no number in front. If you don't do it, a mod can be gone from your game.",
+        $"Is there still a folder {file} in your unpacked folder? Then go on with step 5.\nIf not, {(unpack ? $"unpack {file} again with {Tool} 1.3.7 or newer." : $"stop and {AskHelpIn}.")}",
+        $"Repack {file} with {Tool} 1.3.7 or newer.",
+        "Start this program again."];
+    // Below the steps. StopNothing follows in the same line.
+    public const string ForgeElse = $"If that doesn't help, {AskHelpIn}.";
     // Code LIMIT or FORGE: options 1, 2, 3 and 5 and after "back", before WritePlan. StopNothing follows.
     public static string StopTooMany(string file) => $"There are too many files in your {file} for this program. Take some mods out first.";
     // Code LIMIT: one of the game's files would hold too many things.
@@ -875,37 +971,62 @@ internal static class TextTable
     // Code LIMIT: one of the game's files would get too large.
     public const string StopLimitSize = "One of the game's files would get bigger than the game can read. Take some mods out first.";
     // Code PF: a check the program makes on its own work.
-    public const string StopPreload = "This program couldn't make one of the game's files the way the game needs it. Ask for help.";
+    public const string StopPreload = $"This program couldn't make one of the game's files the way the game needs it. {AskHelp}";
     // Code DATA: one file inside the game's files. StopNothing follows.
-    public static string StopUnreadFile(string forge) => $"This program can't read one of the files in {Whole(forge)}. A mod may have changed it. Take out the mod you installed last and try again, or ask for help.";
+    public static string StopUnreadFile(string forge) => $"This program can't read one of the files in {Whole(forge)}. A mod may have changed it. {StopLastMod}";
+    // The end of eight texts.
+    const string StopLastMod = $"Take out the mod you installed last and try again, or {AskHelpIn}.";
     // Code DATA: the game's list for loading its files. StopNothing follows.
-    public static string StopUnreadForge(string forge) => $"This program can't read a part of your {forge}. A mod may have changed it. Take out the mod you installed last and try again, or ask for help.";
+    public static string StopUnreadForge(string forge) => $"This program can't read a part of your {forge}. A mod may have changed it. {StopLastMod}";
     // Code FORM: what is inside those files. StopNothing follows.
-    public const string StopUnreadPart = "This program can't read a part of your game files. A mod may have changed it. Take out the mod you installed last and try again, or ask for help.";
+    public const string StopUnreadPart = $"This program can't read a part of your game files. A mod may have changed it. {StopLastMod}";
+    // The same, when it is the list of look keys, which some mods replace whole. In the part on the unpacked folder it stands in StopFolder.
+    public const string StopLookKeys = "A mod has changed a list in the game. The belt slots need this list, but this program can't use the changed list.";
+    // Below StopLookKeys, in very simple English: one step a line, and the program puts the numbers in front. The warning has to stand before the step that deletes: without the
+    // only file with that ending, the game has no such list.
+    public const string LookKeysDo = "Do these steps to take that mod out:";
+    // Step 1.
+    public const string LookKeysOpen = $"Open your unpacked folder. In it, open this folder:\n{LookKeysPath}\n(Extracted is there twice: your unpacked folder usually has this name too.)";
+    public const string LookKeysPath = @"DataPC_patch_01.forge\Extracted\0_-_Game Bootstrap Settings.data";
+    // Step 2.
+    public const string LookKeysFind = $"Is this folder not there? Then stop and {AskHelpIn}.\nIs it there? Then look in it for files that end in .TagDictionnaries (the game spells it like that).";
+    // Step 3. (Whoever has unpacked the game again with the mod in it has only the mod's file left, and must not delete it.)
+    public const string LookKeysElse = $"You should see two files that end in .TagDictionnaries:\n  - The game's file has 0000000000000BD6 in its name.\n  - The mod's file has the mod's name.\nDo you only see the game's file? Then go on with step 5.\nIf you see anything else, stop and {AskHelpIn}.\nDon't delete anything then.";
+    // Step 4.
+    public const string LookKeysDelete = "Keep the game's file. Delete the mod's file.";
+    // Step 5. (A repack of the forge alone would take the old .data.)
+    public const string LookKeysData = $"Repack Game Bootstrap Settings.data with {Tool} 1.3.7 or newer.";
+    // Steps 6 and 7.
+    public const string LookKeysForge = $"Repack DataPC_patch_01.forge with {Tool} 1.3.7 or newer.", LookKeysStart = "Start this program again.";
+    // Below the steps; in the part on the unpacked folder the second one, at the very end, because the message can only come back after option 4 or 2.
+    public const string LookKeysAgain = $"Do you see this message again after these steps? Then {AskHelpIn}.", LookKeysAgainFolder = $"Do you see this message again after that? Then {AskHelpIn}.";
+    // Step 6 in the part on the unpacked folder, where it's the last one: FolderFailedIn or FolderFailedOut goes on. The files for the folder weren't made, so with a repack the game would lose
+    // the belts, or get them back.
+    public const string LookKeysNoForge = "Don't repack DataPC_patch_01.forge yet.";
     // Code MISSING: a file inside one of the two game files.
-    public static string StopMissingFile(string forge) => $"A file is missing from your {forge}. Let Ubisoft Connect or Steam verify the game's files, then install your mods again.";
+    public static string StopMissingFile(string forge) => $"A file is missing from your {forge}.\n{StopVerify}\n";
     // Code UNPACKED: a file is missing in the unpacked folder. It goes into StopFolder as the problem.
-    public static string StopMissingInFolder(string forge) => $"The folder {forge} in it isn't complete: a file is missing or can't be read. Your game is fine. Use a complete copy of the folder, or ask for help.";
+    public static string StopMissingInFolder(string forge) => $"The folder {forge} in it isn't complete: a file is missing or can't be read. Your game is fine. Use a complete copy of the folder, or {AskHelpIn}.";
     // Code MISSING: something inside a file. StopNothing follows.
-    public const string StopMissingPart = "Something is missing from one of your files. One of your mods may have replaced it with an incomplete one. Take out the mod you installed last and try again, or ask for help.";
+    public const string StopMissingPart = $"Something is missing from one of your files. One of your mods may have replaced it with an incomplete one. {StopLastMod}";
     // Code SOURCE: the game's files that mods seldom change. StopNothing follows.
-    public const string StopGameBelts = "This program can't read the game's own belts. Let Ubisoft Connect or Steam verify the game's files, then install your mods again.";
+    public const string StopGameBelts = $"This program can't read the game's own belts.\n{StopVerify}\n";
     // Code OTHERTOOL: belts of another tool are in the game. StopNothing follows.
     public const string StopOtherTool = "Another tool has already added belts to your game. Only one of the two can be in it, so take that tool's belts out first.";
     // Code COLUMN: a mod has taken the one place the belts' colours need. StopNothing follows.
-    public const string StopColumn = "One of your mods and the belt slots can't be in the game together, because both need the same place for their colours. Take out the mod you installed last and try again, or ask for help.";
+    public const string StopColumn = $"One of your mods and the belt slots can't be in the game together, because both need the same place for their colours. {StopLastMod}";
     // Code PROOF: after AddReading, before WritePlan: the program tries out whether the belts could be taken out again. StopNothing follows.
-    public const string StopProof = "Because of one of your mods, the belt slots couldn't be taken out again later, so this program stops here. Take out the mod you installed last and try again, or ask for help.";
+    public const string StopProof = $"Because of one of your mods, the belt slots couldn't be taken out again later, so this program stops here. {StopLastMod}";
     // Code UNPACKED: the same for the unpacked folder. It goes into StopFolder as the problem.
-    public const string StopProofFolder = "Because of one of the mods in it, the belt slots couldn't be taken out again later. Take out the mod you installed last and try again, or ask for help.";
+    public const string StopProofFolder = $"Because of one of the mods in it, the belt slots couldn't be taken out again later. {StopLastMod}";
     // Code UNPACKED: another Stop text goes in as the problem. It stands in FolderFailed.
     public static string StopFolder(string problem) => $"There's a problem in your unpacked folder. {problem}";
     // Code UNPACKED. It stands in FolderFailed.
-    public static string StopFolderFile(string details) => $"This program can't read one of the files in your unpacked folder. If it comes from a mod, install that mod again. If that doesn't help, ask for help. (Its name is in {details}.)";
+    public static string StopFolderFile(string details) => $"This program can't read one of the files in your unpacked folder. If it comes from a mod, install that mod again. If that doesn't help, {AskHelpIn}. (Its name is in {details}.)";
     // Code UNPACKED. It stands in FolderFailed.
-    public static string StopFolderLarge(string details) => $"One of the files in your unpacked folder is bigger than 2 GB, too big for this program. Ask for help. (Its name is in {details}.)";
+    public static string StopFolderLarge(string details) => $"One of the files in your unpacked folder is bigger than 2 GB, too big for this program. {AskHelp} (Its name is in {details}.)";
     // Code OUTPUT: while the files for the unpacked folder were made. It stands in FolderFailed.
-    public const string StopFolderWrite = $"A file couldn't be read or written. If {Tool} is unpacking or repacking, let it finish. Then try again.";
+    public const string StopFolderWrite = $"A file couldn't be read or written.\n{StopWait}\nThen try again.\n{StopAgain}";
     // Code OUTPUT: the folder with the files for the unpacked folder. It stands in FolderFailed.
     public static string StopFolderInUse(string folder) => $"The folder {Whole(folder)} is in use. Close it, or delete it yourself, then try again.";
     // Option 3, code DOWNLOAD: the answer to ConvertPath.
@@ -924,6 +1045,10 @@ internal static class TextTable
     public const string StopNoBeltFolder = "Give the download's top folder, the one with everything in it.";
     // Option 3, code DOWNLOAD: after ConvertReading. ConvertNothing follows.
     public const string StopNoVersion = "This program can't use the belt in that download. If you gave the whole unpacked download, ask its author for a version for a belt slot.";
+    // Instead of StopNoVersion, when one missing file is the only reason.
+    public static string StopMissingBeltFile(string details) => $"This belt needs a file that is missing. It isn't in the folder you gave, and it isn't in your game.\nDid you give the whole download? If not, start again and give the download's top folder.\nIf you did, look for the file where you got the belt. The author may have posted it separately. Another belt mod may have it too.\nDid you find the file? Then copy it into the folder with the belt's other files and start again.\nThe file's number is in {details}.";
+    // The same, when it is several files.
+    public static string StopMissingBeltFiles(string details) => $"This belt needs files that are missing. They aren't in the folder you gave, and they aren't in your game.\nDid you give the whole download? If not, start again and give the download's top folder.\nIf you did, look for the files where you got the belt. The author may have posted them separately. Another belt mod may have them too.\nDid you find the files? Then copy them into the folder with the belt's other files and start again.\nThe files' numbers are in {details}.";
     // Option 3, code DOWNLOAD: after ConvertReading, PartAsk or ConvertComparing. ConvertNothing follows.
     public const string StopDownloadUnread = "This program can't read the download. Unpack it again and try once more, or ask its author.";
     // Option 3, code DOWNLOAD, after ConvertComparing: more parts than the game's list for one belt holds. ConvertNothing follows.
@@ -933,7 +1058,7 @@ internal static class TextTable
     // Option 3, code DOWNLOAD: after ConvertComparing, when the answer to ColourAsk was yes. ConvertNothing follows.
     public const string StopNoColour = "This belt can't get EDIT COLOR. Start this program again, and press Enter at the question about EDIT COLOR.";
     // Option 3, code DOWNLOAD: after ConvertComparing. ConvertNothing follows.
-    public const string StopTwoVersions = "This version can't be in the game together with another one you have. If the other one is only in the same download, give just the folder of the version you want. If it's in your game, your unpacked folder or another slot, its files have to go first. Ask for help with that.";
+    public const string StopTwoVersions = $"This version can't be in the game together with another one you have. If the other one is only in the same download, give just the folder of the version you want. If it's in your game, your unpacked folder or another slot, its files have to go first. {AskHelp}";
     // Option 3, code OUTPUT: the answer to OutputAsk. ConvertNothing follows.
     public static string StopNotWholePath(string folder) => $"'{Whole(folder)}' isn't a whole path. It needs the drive letter in front.";
     // Option 3, code OUTPUT: the answer to OutputAsk. ConvertNothing follows.
@@ -968,7 +1093,7 @@ internal static class TextTable
 
     // ================= Names in the game =================
 
-    // The category in GEAR. The names in this group can only have characters that the game's own texts have. The program also finds its belts by them, so a new name needs a step in the program for players who have the belts already.
+    // The category in GEAR SKINS. The names in this group can only have characters that the game's own texts have. The program also finds its belts by them, so a new name needs a step in the program for players who have the belts already.
     public const string GameCategory = "Belts";
     // The first item. RemoveFirst names it too, and so does README.txt. The menu sorts by name, so another name can change its place.
     public const string GameStandard = "Belt (standard)";
@@ -1073,10 +1198,8 @@ internal static class TextTable
     public const string LeftCircle = "its tables name each other in a circle or in too long a chain";
     // A reason in LeftTable.
     public static string LeftTableRows(string table, object count) => $"it names the table '{table}', where {count} rows could be the right one, so this program can't tell which one the game uses";
-    // A reason in LeftTable.
-    public static string LeftNoModel(string id) => $"it needs a model ({id}) that isn't in the folder you gave or in your game, so if you didn't give the whole download, start again with its top folder";
-    // A reason in LeftTable.
-    public static string LeftNoSkeleton(string id) => $"it needs a skeleton part ({id}) that isn't in the folder you gave or in your game, so if you didn't give the whole download, start again with its top folder";
+    // Behind DetailsLeftOut, one for each file that is missing. The places are tables, VersionRow or VersionRows.
+    public static string LeftMissing(object count, bool skeleton, string id, string places) => $"{(count is 1 ? "1 version of this belt needs" : $"{count} versions of this belt need")} a {(skeleton ? "skeleton part" : "model")} ({id}) that isn't in the folder you gave or in your game: {places}. If you didn't give the whole download, start again with its top folder.";
     // A reason in LeftTable.
     public static string LeftHolsters(object count, string names) => $"it has {count} pistol holsters ({names}), so this program can't tell which one to use";
     // A reason in LeftTable.
@@ -1122,7 +1245,7 @@ internal static class TextTable
     // Your unpacked folder: a mod brings a list of its own for loading the game's files.
     public static string DetailsTables(string forge, object count) => $"The unpacked folder has {count} preload tables (.PrefetchInfo) for {forge}. Mod tools put them together, but this program only reads the first.";
     // Your unpacked folder: files without a number in a file that is unpacked further.
-    public static string DetailsUnnumbered(object count, string folder) => $"{count} files in {folder} have no number in front. Mod tools put them last, after the belts.";
+    public static string DetailsUnnumbered(object count, string folder) => $"{count} files in {folder} have no number in front. Mod tools put them last, after the belt slots' files.";
     // What it finds, when the belts are only partly there: a file inside the game's files.
     public static string DetailsDifferent(string file, object missing, object different) => $"'{file}': {missing} records missing, {different} different";
     // The same: a whole file is missing.

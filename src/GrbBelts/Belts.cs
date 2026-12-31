@@ -47,9 +47,11 @@ internal sealed class Parts
         {
             var brought = Recipe.Slots.SelectMany(b => new[] { b.Table, b.Item, b.Tile }).ToHashSet();
             return Unlocks.Count == 0 && !Datafiles.SelectMany(d => d.Recs).Any(r => Recipe.Own(r.Id) && !brought.Contains(r.Id)) && Copies.Keys.All(brought.Contains)
-                && LookRegistry.Parse(Boot.Need(LookRegistry.RecordId, "the look keys' list").Bytes).Groups.All(g => g.Members.All(m => !Recipe.AllKeys.Contains(m.Key)));
+                && NoLookKeys;
         }
     }
+    /// <summary>The look keys' list has none of the belts' entries. With belts there that is another mod's doing, which has replaced it: every version of this program makes them.</summary>
+    public bool NoLookKeys => LookRegistry.Parse(Boot.Need(LookRegistry.RecordId, "the look keys' list").Bytes).Groups.All(g => g.Members.All(m => !Recipe.AllKeys.Contains(m.Key)));
 
     /// <summary>The records of every datafile in the order <paramref name="was"/> has them, this program's too; those it hasn't after them all, so that each record keeps
     /// its number. Not so in the container of items when new ones come in, or when an older version had put them at the end: there each of this program's has the place among those
@@ -89,6 +91,13 @@ internal sealed class Parts
 
     internal static ForgeEntry Need(ForgeFile f, ulong id, string name) => f.Find(id) ?? throw new RefusalException("MISSING", Directory.Exists(f.Path) ? TextTable.StopMissingInFolder(f.FileName) : TextTable.StopMissingFile(f.FileName), $"'{name}' (0x{id:X})");
 
+    /// <summary>The texts of another language than English; what can't be read of them is left alone, and that language goes without the slots' names.</summary>
+    internal void TakeLanguage(string name, Func<Datafile> read, ConcurrentBag<string> notes)
+    {
+        try { var d = read(); Belts.Readable(d); Languages[d.Id] = d; }
+        catch (Exception ex) when (ex is RefusalException or InvalidDataException) { notes.Add(Belts.NoNames(name)); notes.Add(Note.Quiet(TextTable.DetailsReason(name, RefusalException.Cause(ex)))); }
+    }
+
     /// <param name="dataPc">DataPC.forge, where the game's own skeleton parts are</param>
     public static Parts Read(ForgeFile p01, ForgeFile r01, OodleDecompressor od, ForgeFile? dataPc = null)
     {
@@ -104,9 +113,7 @@ internal sealed class Parts
         if (p01.Find(Recipe.Cloth) is { } ce) g.Cloth = Datafile.Read(p01, ce, od);
         var notes = new ConcurrentBag<string>();
         foreach (var id in Recipe.Languages)
-            if (p01.Find(id) is { } e)
-                try { var d = Datafile.Read(p01, e, od); LocalizationPackage.Parse(Belts.TextRecord(d).Bytes); g.Languages[id] = d; }
-                catch (Exception ex) when (ex is RefusalException or InvalidDataException) { notes.Add(Belts.NoNames(e.Name)); notes.Add(Note.Quiet(TextTable.DetailsReason(e.Name, RefusalException.Cause(ex)))); }
+            if (p01.Find(id) is { } e) g.TakeLanguage(e.Name, () => Datafile.Read(p01, e, od), notes);
         var vests = g.Dbc.Recs.Where(r => r.Type == Camo.PatternType && Recipe.Colours.Any(c => c.Pattern == r.Id)).Select(r => Camo.ParsePattern(r.Bytes)?.Key ?? 0).ToHashSet();
         var keys = vests.Append(Recipe.FigureKey).Concat(Recipe.AllKeys).ToHashSet();
         keys.Remove(0);
@@ -154,11 +161,14 @@ internal sealed record Content(DatafileRecord? Table = null, DatafileRecord? Ite
 /// <summary>The belts put into the decoded parts, taken out of them, and looked for in them. Nothing here writes a file.</summary>
 internal static class Belts
 {
-    static T Reading<T>(Func<T> f)
+    internal static T Reading<T>(Func<T> f)
     {
+        Datafile.Last = null;
         try { return f(); }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or InvalidOperationException or KeyNotFoundException or OverflowException)
-        { throw new RefusalException("FORM", TextTable.StopUnreadPart, ex.Message, TextTable.StopNothing); }
+        { throw new RefusalException("FORM", new[] { "look registry: ", "the look keys' list " }.Any(r => ex.Message.StartsWith(r, StringComparison.Ordinal)) ? TextTable.StopLookKeys : TextTable.StopUnreadPart, Datafile.LastRead is { } at ? $"{ex.Message}. {(Known(ex) ? "In" : "Looked up last, not always the part at fault")}: {at}" : ex.Message, TextTable.StopNothing); }
+        // (whoever reads a text package or the preload table's list has said just before whose it is; for everything else only the last look-up is known, and that part may be in order)
+        static bool Known(Exception ex) => new[] { "text package: ", "prefetch list: " }.Any(r => ex.Message.StartsWith(r, StringComparison.Ordinal));
     }
 
     // ================= out =================
@@ -184,16 +194,18 @@ internal static class Belts
                 slots[b.Number] = c with { Table = c.Table is { } t && looks.Empty(b, t, [Recipe.ThighHolster, 0]) ? null : c.Table, Tile = c.Tile is { } p && looks.Made(b, p) ? null : c.Tile };
         }
         // the names: each belt's name record says which text is its own; that of a slot the player has named has the usual name in the second line, by which the first is known
-        var strings = new Dictionary<ulong, uint>(); var names = new SortedDictionary<int, string>(); var english = LocalizationPackage.Parse(TextRecord(g.English).Bytes);
+        Readable(g.English);
+        var strings = new Dictionary<ulong, uint>(); var names = new SortedDictionary<int, string>(); var pack = LocalizationPackage.Parse(TextRecord(g.English).Bytes);
+        string? English(uint id) { TextRecord(g.English); return pack.TextOf(id); }     // (looked up again, for the message when a text can't be read)
         foreach (var b in Recipe.All)
             if (g.Dbc.Find(b.Ui) is { } ui && Items.NameId(ui) is not 0 and var s)
             {
-                if (Items.SecondId(ui) is not 0 and var second) { strings[b.Ui] = second; strings[b.Item] = s; if (english.TextOf(second) == b.Text && english.TextOf(s) is { } called && !called.Any(char.IsControl)) names[b.Number] = called; }
+                if (Items.SecondId(ui) is not 0 and var second) { strings[b.Ui] = second; strings[b.Item] = s; if (English(second) == b.Text && English(s) is { } called && !called.Any(char.IsControl)) names[b.Number] = called; }
                 else strings[b.Ui] = s;
             }
         var cat = g.Dbc.Need(Recipe.Category, "the Ghillies category");
         uint ct = Items.NameId(cat);
-        if ((Items.Picture(cat) == Recipe.Placeholder || Items.Picture(cat) == Recipe.Standard.Tile + 1) && ct is not (0 or Recipe.CategoryString) && english.TextOf(ct) is null or Recipe.CategoryText)
+        if ((Items.Picture(cat) == Recipe.Placeholder || Items.Picture(cat) == Recipe.Standard.Tile + 1) && ct is not (0 or Recipe.CategoryString) && English(ct) is null or Recipe.CategoryText)
         {
             strings[cat.Id] = ct; n++;
             g.Dbc.Set(cat, Items.Named(cat, cat.Id, Recipe.CategoryString, 0));
@@ -229,7 +241,7 @@ internal static class Belts
         }
         var br = g.Boot.Need(LookRegistry.RecordId, "the look keys' list");
         var reg = LookRegistry.Parse(br.Bytes);
-        reg.Remove(Recipe.AllKeys, Recipe.Keyed.Select(b => b.Editor).Append(Recipe.ColourEditor).ToHashSet());
+        reg.Remove(Recipe.AllKeys, Recipe.LookGroups);
         if (reg.Serialize() is var ry && !ry.AsSpan().SequenceEqual(br.Bytes)) { n++; g.Boot.Set(br, ry); }
         // the colours' carrier: it goes when it is DataPC.forge's again
         if (g.Cloth is { } cl)
@@ -243,7 +255,7 @@ internal static class Belts
         if (g.Cloth is null) g.P01.Rows.Remove(Recipe.Cloth);
         // the copied looks and the slots' tiles
         n += g.Copies.Count + g.Unlocks.Count; g.Copies.Clear(); g.Unlocks.Clear();
-        if (g.P01.Rows.GetValueOrDefault(Recipe.Dbc) is { } list && PrefetchTable.Items(list) is var items && items.RemoveAll(i => Recipe.Own(i.Target)) is > 0 and var listed) { n += listed; g.P01.Rows[Recipe.Dbc] = PrefetchTable.With(list, items); }
+        if (g.P01.Rows.GetValueOrDefault(Recipe.Dbc) is { } list && Listed(list) is var items && items.RemoveAll(i => Recipe.Own(i.Target)) is > 0 and var listed) { n += listed; g.P01.Rows[Recipe.Dbc] = PrefetchTable.With(list, items); }
         var tiles = Recipe.Tiles.Where(t => !g.OtherTiles.Contains(t)).ToHashSet();
         foreach (var t in new[] { g.P01, g.R01 }) foreach (var id in t.Rows.Keys.Where(i => Recipe.Own(i) || t == g.R01 && tiles.Contains(i)).ToList()) { t.Rows.Remove(id); n++; }
         // an empty slot leaves the gear menu, also when a mod has put the empty list back by itself
@@ -253,17 +265,39 @@ internal static class Belts
 
     public static bool Same(Datafile a, Datafile b) => a.Recs.Count == b.Recs.Count && a.Recs.Zip(b.Recs).All(q => q.First.Id == q.Second.Id && q.First.Bytes.AsSpan().SequenceEqual(q.Second.Bytes));
 
+    /// <summary>What the preload table's list of the item container names.</summary>
+    internal static List<(ulong Target, byte[] Item)> Listed(byte[] list) { Datafile.Last = (new Datafile { Id = ForgeFile.PrefetchId, Name = "PrefetchingFileInfos", Where = Patcher.P01 }, null); return PrefetchTable.Items(list); }
+
     static string? Text(ulong id) => id == Recipe.Category ? Recipe.CategoryText : Recipe.All.FirstOrDefault(b => b.Ui == id)?.Text;
 
     static int Strip(Datafile d, DatafileRecord r)
     {
+        Datafile.Last = (d, r);
         var y = TemplateRecord.Strip(r.Bytes, r.Id, Recipe.LoneKeys, Recipe.ListKeys, (TemplateRecord.TrailerOf(r.Bytes, r.Id)?.Ids ?? []).Where(Recipe.Own).ToHashSet());
         if (ReferenceEquals(y, r.Bytes)) return 0;
         d.Set(r, y);
         return 1;
     }
 
-    public static DatafileRecord TextRecord(Datafile d) => d.Recs.Where(r => r.Type == LocalizationPackage.RecordType).ToList() is [var one] ? one : throw new InvalidDataException($"the text package '{d.Name}' is not one record");
+    /// <summary>The text package of a file. The game has one in each. A mod's file can have more packages behind it (in the one that was seen, smaller ones of the game's, from DataPC.forge): then it is the first,
+    /// with the file's ID, by which the game asks for it. Not when one of the others is a package that the slots' names go into too: nobody can tell which of the two the game takes.</summary>
+    public static DatafileRecord TextRecord(Datafile d)
+    {
+        var l = d.Recs.Where(r => r.Type == LocalizationPackage.RecordType).ToList();
+        bool first = l.Count > 1 && l.Count == d.Recs.Count && l[0].Id == d.Id && l.DistinctBy(r => r.Id).Count() == l.Count && !l.Skip(1).Any(r => r.Id == Recipe.English || Recipe.Languages.Contains(r.Id));
+        Datafile.Last = (d, first || l.Count == 1 ? l[0] : null);
+        return first || l.Count == 1 ? l[0] : throw new InvalidDataException($"the text package '{d.Name}' (0x{d.Id:X}, {d.Stored} bytes) is not one record: it has {l.Count} of them, and {d.Recs.Count} records in all");
+    }
+
+    /// <summary>The IDs of the texts in the packages behind a file's own. Those stay as they are, but the game looks through every package, so no name may get an ID of theirs.</summary>
+    internal static HashSet<uint> Beside(Datafile d)
+    {
+        var own = TextRecord(d);
+        return [.. d.Recs.Where(r => r.Type == LocalizationPackage.RecordType && r != own).SelectMany(r => { Datafile.Last = (d, r); return LocalizationPackage.Parse(r.Bytes).Ids; })];
+    }
+
+    /// <summary>Refuses a file of texts now, before anything is written, when not all of its packages can be read.</summary>
+    internal static void Readable(Datafile d) { LocalizationPackage.Parse(TextRecord(d).Bytes); Beside(d); }
 
     static TemplateRecord.CaseEntry MainCase(DatafileRecord cloth) => TemplateRecord.Cases(cloth.Bytes).MaxBy(c => c.Elements.Count) ?? throw new InvalidDataException($"'{cloth.Name}' has no case");
 
@@ -286,6 +320,7 @@ internal static class Belts
         var adds = new List<DatafileRecord>();
         foreach (var b in belts)
         {
+            Datafile.Last = (g.Dbc, none);
             adds.Add(slots.GetValueOrDefault(b.Number)?.Item is { } was && !Items.Made(was, none, b) ? was : Items.Item(none, b, offered.Select(o => o.Colour.NewPattern).ToList()));
             // a slot with a name of the player's says in the second line which one it is
             adds.Add(Items.Ui(ui, b, Shown(b), Picture(g, b), own.ContainsKey(b.Item) ? names[b.Ui] : 0));
@@ -346,10 +381,10 @@ internal static class Belts
 
     /// <summary>A text ID for each of the names, the same in every language, and the texts put into every package.</summary>
     /// <param name="own">the slots' names of the player's, by the slot's item, with the usual ones: a language that can't write such a name gets the usual one</param>
-    static Dictionary<ulong, uint> Names(Parts g, IReadOnlyList<ulong> ids, IReadOnlyDictionary<ulong, uint>? strings, Dictionary<ulong, (string Name, string Usual)> own)
+    internal static Dictionary<ulong, uint> Names(Parts g, IReadOnlyList<ulong> ids, IReadOnlyDictionary<ulong, uint>? strings, Dictionary<ulong, (string Name, string Usual)> own)
     {
         var packs = g.Texts.Select(d => (File: d, Rec: TextRecord(d))).Select(p => (p.File, p.Rec, Texts: LocalizationPackage.Parse(p.Rec.Bytes))).ToList();
-        var used = packs.SelectMany(p => p.Texts.Ids).ToHashSet(); uint next = Recipe.LastGameText + 1;
+        var used = packs.SelectMany(p => p.Texts.Ids).Concat(g.Texts.SelectMany(Beside)).ToHashSet(); uint next = Recipe.LastGameText + 1;
         var res = new Dictionary<ulong, uint>();
         foreach (var id in ids) if (strings?.GetValueOrDefault(id) is > Recipe.CategoryString and var old && used.Add(old)) res[id] = old;
         // the new ones in one run, so that the category's name stands right before the first belt's
@@ -359,6 +394,7 @@ internal static class Belts
         foreach (var (file, rec, texts) in packs)
             try
             {
+                Datafile.Last = (file, rec);
                 foreach (var (id, s) in res.OrderBy(r => r.Value))
                     if (!own.TryGetValue(id, out var o)) texts.Insert(s, Text(id)!);
                     else try { texts.Insert(s, o.Name); } catch (InvalidDataException) when (file != g.English) { texts.Insert(s, o.Usual); }
@@ -367,6 +403,9 @@ internal static class Belts
             catch (InvalidDataException ex) when (file != g.English) { g.Notes.Add(NoNames(file.Name)); g.Notes.Add(Note.Quiet(TextTable.DetailsReason(file.Name, ex.Message))); }
         return res;
     }
+
+    /// <summary>The group of a case's lone key. (Without one the look table can be the changed part as well, so the message doesn't begin as those about the list do.)</summary>
+    internal static LookRegistry.Group LoneGroup(LookRegistry reg, uint lone, string name) => reg.GroupOf(lone) is { } g && g.Members.Any(m => m.Key == lone && m.Parent != 0) ? g : throw new InvalidDataException($"the lone key 0x{lone:X8} of '{name}' isn't in just one group of the look keys' list, with a parent");
 
     static void Templates(Parts g, Looks looks, IReadOnlyDictionary<int, Content> slots, Dictionary<uint, Colour> vests)
     {
@@ -393,7 +432,7 @@ internal static class Belts
             foreach (var b in belts)
             {
                 var c = TemplateRecord.Cases(y).Where(c => c.Keys.Contains(Recipe.FigureKey) && c.Elements.Any(e => e.Id == Recipe.FigureTag)).ToList() is [var one] ? one : throw new InvalidDataException($"'{name}' has not one case of the Figure belt");
-                var grp = reg.GroupOf(c.Lone) ?? throw new InvalidDataException($"the look keys' list has no one group of '{name}'");
+                var grp = LoneGroup(reg, c.Lone, name);
                 grp.Members.Add(new(b.Lone(name), Parent(grp, [c.Lone], $"'{name}'"), 0));
                 y = TemplateRecord.AppendCase(y, c, b.Lone(name), Recipe.FigureKey, b.LookKey, new Dictionary<ulong, ulong> { [Recipe.FigureTag] = b.Tag, [Recipe.FigureTable] = b.Table });
             }

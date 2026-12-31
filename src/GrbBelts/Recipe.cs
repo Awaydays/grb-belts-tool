@@ -176,6 +176,8 @@ internal static class Recipe
     public static readonly HashSet<uint> LoneKeys = Keyed.SelectMany(b => CaseRecords.Select(c => b.Lone(c.Name))).ToHashSet();
     public static readonly HashSet<uint> ListKeys = Keyed.Select(b => b.LookKey).Concat(Colours.Select(c => c.Key)).ToHashSet();
     public static readonly HashSet<uint> AllKeys = [.. ListKeys, .. LoneKeys, .. Keyed.Select(b => b.Root), ColourRoot];
+    /// <summary>The groups of the look keys' list that are this program's own.</summary>
+    public static readonly HashSet<ulong> LookGroups = [.. Keyed.Select(b => b.Editor), ColourEditor];
 
     static Colour[] ReadColours()
     {

@@ -1,38 +1,71 @@
-GRB BELTS 1.0.0
+GRB BELTS 1.0.1
 A Belts category for your character in Ghost Recon Breakpoint (PC)
 
 
 QUICK START
 
-Have you downloaded a belt mod and want to put it into a belt slot? You need AnvilToolKit for this.
+New belt slots are empty. To put a belt mod in a slot, choose 3 in the menu. Until then, the slot only shows the game's
+Basic belt.
 
-Does the belt come with an extra menu in the game, like the crewmen belt with Acosta's Variety menu? Then read BELTS
-WITH AN EXTRA MENU below first.
+Do you already have belts on other items, for example on an eye colour? They stay there. Do you want one of them in a
+slot? Choose 3 in the menu. Do this for each belt. You need the download of the belt mod, also for a belt that's already
+in your game.
 
-1. Close the game. AnvilToolKit can stay open, but don't unpack or repack anything with it before step 5, unless
-   grb-belts.exe tells you to. Unpack the belt mod's download (the .zip) into a new folder of its own. Don't unpack it
-   into AnvilToolKit's unpacked folder, which is usually called Extracted and is in the game folder.
-2. Start grb-belts.exe. If Windows warns you, click "More info", then "Run anyway". At the question about a backup,
-   press Enter for no. In the menu, type 3, also if the window tells you to choose 1. Then paste the path of the belt
-   mod's folder.
-3. Answer the questions. Read each one to the end, because it says what Enter does there.
-     - If there are several versions of the belt, type the number of the one you want.
-     - If your game doesn't have the slot you picked yet, type yes to add it.
-     - If the program asks for your unpacked folder, paste its path.
-4. The program may give you files for your unpacked folder. The window shows you where they are and where they go. Copy
-   them and replace the old ones, then press Enter.
-5. At the end, the program names the folder with the new files. Open HOW TO INSTALL.txt in it and follow the steps: you
-   copy the belt's files into your unpacked folder and repack with AnvilToolKit. Don't start the game yet.
-6. When AnvilToolKit has finished, start the program again and press Enter at the question about a backup. It should say
-   THE BELT SLOTS ARE IN PLACE, with your slot's number behind "Belt mods in". (There, "01 to 03" means 01, 02 and 03.)
-   Then start the game, open GEAR, go to Belts and pick your slot.
+Belt Basic and Belt Raid are ready to use.
 
-Everything else is further down, also what to do if something is different or goes wrong.
+The steps below put a belt mod into a belt slot. You need AnvilToolKit 1.3.7 or newer.
+
+Do you have an older version of AnvilToolKit? Then first read WHICH VERSION OF ANVILTOOLKIT below.
+Does the belt have an extra menu in the game, like the crewmen belt with Acosta's Variety menu? Then first read BELTS
+WITH AN EXTRA MENU below.
+
+Two words you need:
+
+  - Unpacked folder: AnvilToolKit puts the game's unpacked files into this folder. It's usually called Extracted and is
+    in the game folder.
+  - Repack: AnvilToolKit builds the game's files again from your unpacked folder.
+
+MAKE THE BELT MOD READY
+
+ 1. Close the game.
+    AnvilToolKit can stay open. But don't unpack or repack anything with it before step 11, unless GRB Belts tells you
+    to.
+ 2. Unpack the belt mod's download (the .zip) into a new folder. Don't use your unpacked folder for this.
+ 3. Start GRB Belts. The file is called grb-belts.exe.
+    If Windows warns you, click "More info", then "Run anyway".
+ 4. GRB Belts asks if you want a backup of your game files. It's your choice. You can take the belt slots out again
+    without a backup.
+      - No backup: press Enter.
+      - Backup: type 1 or 2. These are two kinds of backup. The window tells you what they are.
+ 5. In the menu, type 3. Do this also if the window tells you to choose 1.
+ 6. Paste the path of the folder from step 2.
+ 7. Answer the questions. Read each question to the end. It tells you what Enter does.
+      - Are there several versions of the belt? Type the number of the version you want.
+      - Does your game not have the slot yet? Type yes to add the slot. If your game has no belt slots, this adds slots
+        01 to 12 too.
+      - Does GRB Belts ask for your unpacked folder? Paste its path.
+ 8. GRB Belts may give you files for your unpacked folder. Then do the steps in the window and press Enter.
+
+PUT THE BELT MOD INTO THE GAME
+
+ 9. At the end, the window shows the path of a new folder. Open this folder. The belt's new files are in it.
+10. Open HOW TO INSTALL.txt in this folder.
+11. Do the steps in HOW TO INSTALL.txt. In these steps, you copy the belt's files into your unpacked folder. If Windows
+    asks, choose Replace. After that, you repack.
+12. Don't start the game yet. Wait until AnvilToolKit has finished.
+13. Start GRB Belts again. Answer the question about the backup.
+14. Look at the window. It should say THE BELT SLOTS ARE IN PLACE. Your slot's number should be after "Belt mods in".
+    ("01 to 03" means 01, 02 and 03.)
+    Does the window say something else? Then do what it tells you.
+15. Start the game. Open CUSTOMIZE, then GEAR SKINS. Belts is the last category, in the second row. Pick your slot.
+    Belts isn't in LOADOUT.
+
+Does something go wrong? Then read IF IT STOPS OR YOU NEED HELP at the end of this file.
 
 
 WHAT YOU GET
 
-A new category in GEAR, called Belts:
+A new category in GEAR SKINS, called Belts:
 
   - Belt (standard): the belt you have now. Leave it on and nothing changes.
   - Belt Basic and Belt Raid: the game's belts, now with EDIT COLOR and the same 94 colours and patterns as the vests.
@@ -62,7 +95,7 @@ HOW TO USE IT
 
      1      add belt slots. It asks how many you want. Enter gives you 12, and you can add more later.
             If you have belt slots already, 1 adds more, repairs them or updates them. Your belt mods stay.
-     2      take the belt slots out
+     2      take the belt slots out (not in the menu if there's nothing to take out)
      3      make a belt mod you downloaded ready for a slot
      4      get the belt slots' files for your unpacked folder (once the belt slots are in place)
      5      give a belt slot another name (once the belt slots are in place)
@@ -74,25 +107,65 @@ unsure, leave it on. A belt isn't worth it.
 
 DO YOU INSTALL MODS WITH ANVILTOOLKIT?
 
-Then the belt slots have to be in its unpacked folder too, or the next repack takes them out of your game. That folder
-is usually called Extracted and is in the game folder.
+Then the belt slots have to be in your unpacked folder too. This makes sure that when you install another mod and repack
+later, the belt slots stay in your game. Your unpacked folder is the folder where AnvilToolKit puts the game's unpacked
+files. It's usually called Extracted and is in the game folder.
 
-1. After you add the belt slots, the program may ask for your unpacked folder. Paste its path. (Pressed Enter by
-   mistake? Start it again and choose 4 in the menu, or 2 if you've just taken the belt slots out.)
-2. In your game folder, open "grb-belts\for your unpacked folder". Copy the folders from there into your unpacked
-   folder. If Windows asks, replace the files. Copy them now, before you install or change any other mod. They're made
-   from your unpacked folder as it is right now, so copying them later could undo a mod you've added since.
-3. If there's a DELETE THESE FILES.txt too, delete the files it lists from your unpacked folder. HOW TO COPY.txt beside
-   it has a command you can paste that does it for you.
-4. Press Enter in the program, or start it again if you've closed it. It checks your folder and deletes its own copies
-   in grb-belts.
+Do these steps before you install or change another mod. If you install or change another mod first, you can lose the
+changes of that mod.
 
-You don't have to repack now, unless the program says so. After every change to the belt slots it gives you new files.
-Copy those too.
+1. After you add the belt slots, this program may ask for your unpacked folder. Paste its path.
+   Did you press Enter without a path by mistake? Then start this program again and choose 4 in the menu. If you've just
+   taken the belt slots out, choose 2.
+2. In your game folder, open "grb-belts\for your unpacked folder". Copy the folders from there.
+3. Paste the folders into your unpacked folder. If Windows asks, choose Replace.
+4. Is there a DELETE THESE FILES.txt too? Then delete the files on this list from your unpacked folder.
+   HOW TO COPY.txt is in the same folder as the list. It has a command that deletes the files for you.
+5. Does this program still show "When you're done, press Enter"? Then press Enter. If not, start this program again.
+   This program then checks your unpacked folder and deletes its own copies in grb-belts.
+   Do you need the files again? Start this program again. It makes them when it starts. If it doesn't, choose 4 in the
+   menu. If you've taken the belt slots out, choose 2. If there's no such number in the menu, do what the window tells
+   you.
 
-Installed another mod after you added the belt slots? That's fine, they don't have to go in last. Start this program
-once before you play. If that mod took the belt slots out, it tells you how to get them back. If you choose 1 in the
-menu for that, your other mods stay.
+The belt slots are already in your game, so you can play now. You don't have to repack, unless this program says so.
+
+After every change to the belt slots, this program gives you new files. Copy those files too.
+
+Did you install another mod after you added the belt slots? That's fine. You don't have to add the belt slots last.
+Start this program once before you play. If that mod took the belt slots out, this program tells you how to get them
+back. If you choose 1 in the menu to get them back, your other mods stay.
+
+Do you use WTEF (Weapon Tag Extension Framework)? After you install or update WTEF and repack, start this program again
+and choose 1. If you don't, the belts have no names and you can't put them on.
+
+Do you want to take WTEF out again? Do these steps:
+
+  1. Close the game and start this program.
+       - Does it say that the belt slots are only partly there, or from an older version? Then choose 1 and do what the
+         window tells you. Then start this program again.
+       - Is there a 4 in the menu? Then choose 4. If this program gives you files for your unpacked folder, do the steps
+         in the window.
+     Then close this program.
+     Does this program stop at the start? Then close it and go on with step 2.
+  2. In your unpacked folder, open this folder:
+     DataPC_patch_01.forge\Extracted\0_-_Game Bootstrap Settings.data
+     (Extracted is there twice: your unpacked folder usually has this name too.)
+     Is this folder not there? Then stop and ask for help.
+  3. Look for files that end in .TagDictionnaries (the game spells it like that).
+  4. You should see two files that end in .TagDictionnaries:
+       - The game's file has 0000000000000BD6 in its name.
+       - WTEF's file has WTEF in its name.
+     Do you only see the game's file? Then go on with step 6.
+     If you see anything else, stop and ask for help. Don't delete anything then.
+  5. Keep the game's file. Delete WTEF's file.
+  6. Repack Game Bootstrap Settings.data with AnvilToolKit 1.3.7 or newer.
+  7. Repack DataPC_patch_01.forge with AnvilToolKit 1.3.7 or newer.
+  8. Start this program again before you play. It may say that something of your other mods is gone. Look at the names
+     in the brackets:
+       - Is WTEF the only name? Then press Enter. Don't type the word "back", or WTEF's change comes back.
+       - Are there other names too? Then take a screenshot, close the window without an answer and ask for help.
+     Do you have belt slots? Then the window should say THE BELT SLOTS ARE IN PLACE. If it says something else, do what
+     it tells you.
 
 Does a mod tell you to put files into 23_-_TEAMMATE_Template.data? The number can be another one on your PC. This is how
 you find the right folder:
@@ -106,7 +179,27 @@ you find the right folder:
 To find a file in your unpacked folder, use Windows File Explorer. The search in AnvilToolKit doesn't look into
 subfolders.
 
-Do you want to unpack the two .forge files again? Follow the steps in the next part.
+Do you want to unpack the two .forge files again? Follow the steps in UNPACKING THE TWO .FORGE FILES AGAIN below.
+
+
+WHICH VERSION OF ANVILTOOLKIT
+
+Use AnvilToolKit 1.3.7 or newer. Older versions can write a wrong number of files into DataPC_patch_01.forge or
+DataPC_Resources_patch_01.forge. Then this program stops with the code FORGE.
+
+To change from an older version:
+
+  1. Close the game. Is AnvilToolKit unpacking or repacking? Then wait until it has finished. Then close AnvilToolKit
+     too.
+  2. Copy DataPC_patch_01.forge and DataPC_Resources_patch_01.forge from the game folder to another folder. If
+     something goes wrong, copy them back.
+  3. Get AnvilToolKit 1.3.7 or newer. Keep your unpacked folder as it is. Don't unpack the two .forge files again.
+  4. Do you put mods into TEAMMATE_Template.data? Then look into the unpacked folder of TEAMMATE_Template.data. Does a
+     mod's file there have no number in front? Then write 1_-_ in front of its name. Without a number, the new version
+     uses the game's own file instead, and the mod is gone from your game.
+  5. This step needs as much free space as the two files take up now. Repack DataPC_patch_01.forge and
+     DataPC_Resources_patch_01.forge with the new version.
+  6. Start this program.
 
 
 UNPACKING THE TWO .FORGE FILES AGAIN
@@ -182,7 +275,7 @@ Does the mod come with a version for a slot? Make sure you have that slot, then 
 Most belt mods put the belt on another item. The program can make a slot version from such a mod. The item can be an eye
 colour, hair, a beard, a face paint, a tattoo, headgear, a mask, glasses, a headset, a top, a vest, a backpack, gloves,
 pants or shoes. If it isn't an eye colour or a face paint, check in the game that the belt looks right. You need
-AnvilToolKit to put the slot version into the game.
+AnvilToolKit 1.3.7 or newer to put the slot version into the game.
 
 1. Unpack the download (the .zip) into a folder of its own, not into AnvilToolKit's unpacked folder. Keep this copy
    complete: when you install a mod, copy its files, don't move them.
@@ -194,7 +287,8 @@ AnvilToolKit to put the slot version into the game.
    below first.
    You can also leave parts out. Leaving out the belt itself, to wear only a pouch, could cause problems in the game.
 4. If the belt takes the colour of your vest, you can give it EDIT COLOR instead.
-5. Pick a slot, or press Enter for the next free one. If your game doesn't have that slot yet, type yes to add it.
+5. Pick a slot, or press Enter for the next free one. If your game doesn't have that slot yet, type yes to add it. If
+   your game has no belt slots, this adds slots 01 to 12 too.
 6. Press Enter to put the slot's number in front of its name, like "05 Wolf Belt", or type no. The game sorts belts by
    name, so the number keeps your slots in order in the menu. Then press Enter to give the slot the belt's name, or type
    another one. To keep "Belt slot 05", type: keep
@@ -214,6 +308,9 @@ don't wear the normal one and one from a slot at the same time, or you see the b
 If the belt has its own holster, your pistol goes there. If one of your mods has changed the pistol holster, the pistol
 may still sit at your thigh with some gear. The program tells you if that's the case. If the belt has no holster, your
 pistol stays where it is: at your thigh, or in a holster you wear as a separate item.
+
+You can mix a belt and a holster from different mods. Put the belt in a slot with choice 3 and leave its own holster
+out. Install the other holster the normal way, for example on a hair colour.
 
 
 BELTS WITH AN EXTRA MENU
@@ -249,7 +346,9 @@ folder back and ask for help.
 From then on, only wear the versions from the slots. Without the extra menu, the normal version of the belt (on another
 item, like an eye colour) can show all its holsters at once.
 
-EVERY ACCESSORY: Leave the belt in the extra menu, and do these steps:
+EVERY ACCESSORY: Leave the belt in the extra menu, and do these steps.
+
+Leave the .ini files in your download as they are. This program reads from them where the pistol goes.
 
   1. Close the game. In your game folder, open the extra menu's folder, then Configs, then Belts, then the folder that
      is named like your belt. For the crewmen belt, that's the folder Bora Belt in VarietyMenu\Configs\Belts.
@@ -257,7 +356,8 @@ EVERY ACCESSORY: Leave the belt in the extra menu, and do these steps:
      the belt's download to your desktop instead.
   3. Open the Holster.ini in the game folder with Notepad. Delete the lines that begin with bone= and save the file. If
      you leave them in, the menu keeps the pistol in one place, whatever belt or holster you wear.
-  4. Leave the Holster.ini in your download as it is. The program reads from it where the pistol goes.
+  4. Look into the other .ini files in the same folder too. If one of them has lines that begin with bone=, do steps 2
+     and 3 with that file too.
 
 When you wear one of these versions, pick its holster in the extra menu too. The menu hides this belt's other holsters,
 in every slot. Don't wear the normal version of the belt (on another item, like an eye colour) any more, because its
@@ -266,7 +366,7 @@ pistol can be gone or in the wrong place then.
 ALL PARTS: Leave the belt in the extra menu and don't change Holster.ini. The menu needs the lines with bone= to move
 the pistol.
 
-Do you want to make another version later, or change to another kind? First put the folder or the Holster.ini from your
+Do you want to make another version later, or change to another kind? First put the folder or the .ini files from your
 desktop back. Make the new version and put it into the game. Then do the steps for your kind again. If you change to
 another kind, make your other versions of this belt again too, as the new kind and each for its own slot.
 
@@ -278,7 +378,7 @@ want.
 MOVE A BELT FROM AN EYE COLOUR INTO A SLOT
 
 Do you already have a belt on an eye colour? Then you can move it into a slot and get the normal eye colour back. You
-need AnvilToolKit and its unpacked folder, usually called Extracted, in your game folder.
+need AnvilToolKit 1.3.7 or newer and its unpacked folder, usually called Extracted, in your game folder.
 
 This is only for belts on an eye colour. Is your belt on another item, like pants or gloves? Then ask for help first.
 Such a mod can also bring clothes, and you could lose them.
@@ -312,10 +412,10 @@ Now take the belt off the eye colour. You only move one file. All eye colours ar
    where they are.
 7. In AnvilToolKit, repack TEAMMATE_Template.data, then DataPC_patch_01.forge. You don't have to repack
    DataPC_Resources_patch_01.forge this time.
-8. Start this program again and press Enter at the question about the backup. It should say that the belt slots are in
-   place. It may also say that something of your other mods is gone, with VAR_EyeColors as the only name in the
-   brackets. That's the file you moved, so press Enter. If you see other names in the brackets too, take a screenshot,
-   close the window without an answer and ask for help.
+8. Start this program again and answer the question about the backup. It should say that the belt slots are in place.
+   It may also say that something of your other mods is gone. Look at the names in the brackets:
+     - Is VAR_EyeColors the only name? Then press Enter. That's the file you moved.
+     - Are there other names too? Then take a screenshot, close the window without an answer and ask for help.
 9. Start the game. The belt should only be in its slot now, and all your eye colours should be normal again. Is the belt
    still on an eye colour, is another eye colour gone, or does the belt in the slot look wrong? Then move the file from
    your desktop back, do step 7 again and ask for help.
@@ -346,9 +446,9 @@ TAKE THE BELT SLOTS OUT
 This takes out the whole Belts category: the belt slots, their names, the belt mods in them, Belt Basic and Belt Raid.
 Your other mods stay. If you add the belt slots again later, you have to install the belt mods again too.
 
-1. In the game, switch to Belt (standard): on your character, and in every saved loadout that has another belt from the
-   Belts menu, also Belt Basic or Belt Raid. A loadout with a missing belt may break. If the game won't start any more,
-   skip this step.
+1. In the game, open CUSTOMIZE, then GEAR SKINS, then Belts, and put on Belt (standard). Do the same in every outfit
+   you've saved in CUSTOMIZE that has Belt Basic, Belt Raid or a belt from a slot. You can't wear these belts once
+   they're out of the game. If the game won't start any more, skip this step.
 2. Close the game, start the program, choose 2 in the menu and type yes.
 3. If you use AnvilToolKit, take the belt slots out of your unpacked folder too, or the next repack brings them back.
    The program gives you the files and the list for that.
@@ -412,16 +512,18 @@ IF IT STOPS OR YOU NEED HELP
 
 If the program stops, it tells you why and what to do, and shows a short code.
 
-Do you need help? Ask on the Discord server where you got this program. Send the code, if there is one, and details.txt.
-That file is in the folder grb-belts in your game folder. It says what the program found and did the last ten times you
-used it, and the only path in it is your game folder's.
+Do you need help? Ask in the GRB Belts post on Discord or on the GitHub page:
+https://github.com/Awaydays/grb-belts-tool
+Send the code, if there is one, and details.txt. That file is in the folder grb-belts in your game folder. It says what
+the program found and did the last ten times you used it, and the only path in it is your game folder's.
 
-These are the most common codes. If the window says something else, do that.
+These are the most common codes. If the window says something else, do what the window says.
 
   RUNNING    The game is still running.
   TWICE      The program is already open in another window.
-  BUSY       AnvilToolKit or the game's launcher is using the files. If AnvilToolKit is unpacking or repacking, let it
-             finish. Close the launcher, then start the program again.
+  BUSY       AnvilToolKit or the game's launcher is using the files. Is AnvilToolKit unpacking or repacking? Then wait
+             until it has finished. Close the launcher. Then start the program again. Do you get this message again?
+             Then close AnvilToolKit, but first wait until it has finished unpacking or repacking.
   ACCESS     Windows won't let it change your game folder. Right-click grb-belts.exe and choose "Run as administrator".
   SPACE      There isn't enough free space.
   LINK       One of the two game files, or the folder grb-belts, is only a link. Put the real one into the game folder.
@@ -433,9 +535,28 @@ These are the most common codes. If the window says something else, do that.
   UNPACKED   There's a problem in your unpacked folder.
   COLUMN     One of your mods and the belt slots can't be in the game together.
   OTHERTOOL  Another tool has already added belts.
-  FORM, DATA, FORGE, PROOF, MISSING
-             The program can't work with a part of your files, most likely because of a mod. It leaves them alone. Take
-             out the mod you installed last and try again, or ask for help.
+  FORGE      One of the game's .forge files is missing or damaged, or an older version of AnvilToolKit wrote it. Do the
+             steps in the window. Before you repack, read WHICH VERSION OF ANVILTOOLKIT above.
+  FORM, DATA, PROOF, MISSING
+             The program can't work with a part of your files. A mod is the most likely reason. The program doesn't
+             change these files. Take out the mod you installed last and try again, or ask for help.
+
+Does GRB Belts say that the belt slots are in place, but is there no Belts in GEAR SKINS? Then you may be using a mod
+manager or plugin that loads mods while the game is running. It can use its own files instead of the ones with the belt
+slots. GRB Belts doesn't support that. It works with the game's own files, and with mods you install with AnvilToolKit.
+
+The Ferro Concepts Bison belt on face paints: Choice 3 stops with the code DOWNLOAD, because a file is missing in the
+download. It's the file for the pistol's holster. Do these steps:
+
+  1. Look for the file. It has one of these two names, and it can have a number in front, like 1_-_:
+       - Player_Holster_FerroConcept_BisonBelt_Addon.data
+       - Player_HolsterHip_Addon.data
+     Do you find both? Then use Player_Holster_FerroConcept_BisonBelt_Addon.data.
+     Other belt mods with a Bison holster have this file, so search their downloads. If you don't find it, ask where you
+     got the belt.
+  2. Don't move the file, or it's missing in the other mod. Copy it into the belt's download, into the folder with the
+     belt's other .data files.
+  3. Start this program again, choose 3 and give the top folder of the belt's download.
 
 
 This is a fan-made tool. Ubisoft didn't make or approve it. Use it at your own risk.

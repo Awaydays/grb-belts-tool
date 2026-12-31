@@ -21,7 +21,21 @@ internal sealed record Saved(string Version, string? Carrier, int[] Slots, strin
 /// <param name="Was">of each of them that takes the place of another: that one's size and time when these were made. A mod that has gone in since would be lost by copying them</param>
 /// <param name="Back">the records of other mods that they put back, by their IDs</param>
 /// <param name="Both">they put into what is unpacked further what only the file had</param>
-internal sealed record Pending(string Folder, bool Out, int Files, int[] Lost, Dictionary<string, string>? Was = null, ulong[]? Back = null, bool Both = false);
+/// <param name="Belt">a belt's own files have to go in after them</param>
+/// <param name="Keep">the belts were out already, and they only bring what other mods got back: a belt mod's content for a slot stays (<see cref="Patcher.Files"/>)</param>
+internal sealed record Pending(string Folder, bool Out, int Files, int[] Lost, Dictionary<string, string>? Was = null, ulong[]? Back = null, bool Both = false, bool Belt = false, bool Keep = false);
+
+/// <summary>What has to get into the player's unpacked folder besides the belts, until a look into that folder finds nothing missing. It outlives the files that were made for it (<see cref="Pending"/>): the
+/// next ones are made for another slot, or with another choice, and would leave it out.</summary>
+/// <param name="Back">other mods' records put back into the game, by their IDs; one list for each time, because what came back together belongs together</param>
+/// <param name="Lost">slots whose belt mods a repack brings back</param>
+internal sealed record Owed(ulong[][] Back, int[] Lost)
+{
+    [JsonIgnore] public bool None => Back.Length == 0 && Lost.Length == 0;
+    public Owed And(IEnumerable<ulong> back) => back.Except(Back.SelectMany(b => b)).ToArray() is { Length: > 0 } l ? this with { Back = [.. Back, l] } : this;
+    /// <summary>Only those of these records.</summary>
+    public Owed Of(IReadOnlySet<ulong> ids) => this with { Back = [.. Back.Select(b => b.Where(ids.Contains).ToArray()).Where(b => b.Length > 0)] };
+}
 
 /// <summary>A belt download made ready for a slot, which the player may not have installed yet: the slot is given out.</summary>
 internal sealed record Given(int Slot, string Belt, string Folder);
@@ -40,7 +54,7 @@ internal sealed record Kept(string Folder, bool Whole, bool Made, KeptFile[] Fil
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
-[JsonSerializable(typeof(Saved)), JsonSerializable(typeof(Pending)), JsonSerializable(typeof(Given[])), JsonSerializable(typeof(Kept)), JsonSerializable(typeof(Layer[])), JsonSerializable(typeof(Journal)), JsonSerializable(typeof(Remade)), JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(Saved)), JsonSerializable(typeof(Pending)), JsonSerializable(typeof(Owed)), JsonSerializable(typeof(Given[])), JsonSerializable(typeof(Kept)), JsonSerializable(typeof(Layer[])), JsonSerializable(typeof(Journal)), JsonSerializable(typeof(Remade)), JsonSerializable(typeof(string))]
 internal sealed partial class StoreJson : JsonSerializerContext;
 
 /// <summary>Files that are no use before they are finished. When the player closes the window they go at once, instead of taking their room until the next start; a kill
@@ -144,13 +158,35 @@ internal sealed class Store(string game)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // then the slot stays given out, and the player can still choose it
     }
 
+    /// <summary>A belt was made ready for a slot that has no belt mod yet: its own files still have to go into the unpacked folder, and only a repack brings them into the game.</summary>
+    public bool BeltToCome => Read()?.Mods is var mods && Converted().Any(g => mods?.Contains(g.Slot) != true);
+
     // ================= the files for the unpacked folder, until they are there =================
 
     string PendingPath => Path.Combine(Folder, "copy.json");
     /// <summary>The files an earlier run made for the unpacked folder, as long as they are there and haven't been seen in it.</summary>
-    public Pending? Waiting => ReadJson(PendingPath, StoreJson.Default.Pending) is { Folder: not null, Lost: not null } w && Directory.Exists(ExportFolder) ? w : null;
-    /// <summary>They are no longer to be waited for, also when something has them open and they can't go yet.</summary>
-    public void Forgo() => Drop([PendingPath]);
+    public Pending? Waiting => Directory.Exists(ExportFolder) ? Noted : null;
+    Pending? Noted => ReadJson(PendingPath, StoreJson.Default.Pending) is { Folder: not null, Lost: not null } w ? w : null;
+    /// <summary>They are no longer to be waited for, also when something has them open and they can't go yet. What else was to come with them stays noted.</summary>
+    public void Forgo() { if (Noted is not null) Owes = Owes; Drop([PendingPath]); }
+
+    string OwedPath => Path.Combine(Folder, "still to come.json");
+    /// <summary>What has to get into the unpacked folder besides the belts. (The files' own note has it too: that of an older version is the only one.)</summary>
+    public Owed Owes
+    {
+        get
+        {
+            var o = ReadJson(OwedPath, StoreJson.Default.Owed) is { Back: not null, Lost: not null } x ? x with { Back = [.. x.Back.Where(b => b is not null)] } : new Owed([], []);
+            return Noted is { } w ? o.And(w.Back ?? []) with { Lost = [.. o.Lost.Union(w.Lost)] } : o;
+        }
+        set
+        {
+            if (value.None) { Drop([OwedPath]); return; }
+            try { Directory.CreateDirectory(Folder); WriteJson(OwedPath, value, StoreJson.Default.Owed); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+    /// <summary>Only this is still to come, whatever the files' own note says besides.</summary>
+    public void Owe(Owed left) { if (Noted is { Back: not null } w) Wait(w with { Back = [.. left.Back.SelectMany(b => b)] }); Owes = left; }
     public void Wait(Pending w) { try { WriteJson(PendingPath, w, StoreJson.Default.Pending); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
 
     /// <summary>The files that have to go from the unpacked folder, as DELETE THESE FILES.txt names them.</summary>
@@ -276,6 +312,14 @@ internal sealed class Store(string game)
         set { try { if (value is not null) { Directory.CreateDirectory(Folder); WriteJson(RootPath, value, StoreJson.Default.String); } } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
     }
 
+    string UncleanPath => Path.Combine(Folder, "unpacked folder to clean.txt");
+    /// <summary>The belts are out of the game, and nobody has said where the player's unpacked folder is, or it couldn't be read: they may still be in it. (Of a folder that is known, a look at it says more.)</summary>
+    public bool Unclean
+    {
+        get => File.Exists(UncleanPath);
+        set { if (!value) { if (Unclean) Drop([UncleanPath]); return; } try { Directory.CreateDirectory(Folder); File.WriteAllBytes(UncleanPath, []); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
+    }
+
     /// <summary>On the disk before the first byte of the game's file changes. No rename: one that isn't whole was never needed, because the game's file is untouched then.</summary>
     public void Begin(Journal j)
     {
@@ -342,10 +386,19 @@ internal sealed class Store(string game)
 
     /// <summary>The belts are out: the notes go. What stays: where the player's unpacked folder is, the note of a backup that is still there, the report for whoever helps the player, and files that take the belts out of
     /// the unpacked folder until that is done; those that bring them in go.</summary>
-    public void Forget() { if (Waiting is not { Out: true }) try { DropExport(); } catch (RefusalException) { } Root = Root; Drop([Notes, GivenPath, LayersPath, RemadePath, KeptBytes, ModsPath,.. Backup is null ? [KeptPath] : Array.Empty<string>()]); }       // a file left there does nothing
+    public void Forget()
+    {
+        if (Waiting is not { Out: true }) try { DropExport(); } catch (RefusalException) { }
+        // what other mods got back in the game goes into the unpacked folder with the files that take the belts out of it: until then its records are needed
+        var ids = Owes.Back.SelectMany(b => b).ToHashSet(); var mods = ids.Count == 0 ? [] : OtherMods().Where(r => ids.Contains(r.Rec.Id)).ToList(); Owes = (Owes with { Lost = [] }).Of(mods.Select(r => r.Rec.Id).ToHashSet()); if (mods.Count > 0) Remember(mods);
+        Root = Root; Drop([Notes, GivenPath, LayersPath, RemadePath, KeptBytes, .. mods.Count == 0 ? [ModsPath] : Array.Empty<string>(), .. Backup is null ? [KeptPath] : Array.Empty<string>()]);       // a file left there does nothing
+    }
 
-    /// <summary>The files an earlier run wrote for the unpacked folder go: they have been copied, or hold the belts as they were then.</summary>
+    /// <summary>The files an earlier run wrote for the unpacked folder go: they hold the belts as they were then. What else had to come with them stays noted.</summary>
     public void DropExport() { Aside(); Forgo(); Gone(ExportOld); Drop([]); }
+
+    /// <summary>The same, once a look into the unpacked folder has found nothing missing. (With the belts out of the game nothing else needs the other mods' records.)</summary>
+    public void Settle() { DropExport(); Drop([OwedPath, .. Read() is null ? [ModsPath] : Array.Empty<string>()]); }
 
     /// <summary>They get another name, which goes for all of them or, while something has one open or stands in their folder, for none: a folder deleted halfway would look as if there
     /// were nothing to do. True when there were some.</summary>

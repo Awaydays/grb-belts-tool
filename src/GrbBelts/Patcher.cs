@@ -12,7 +12,7 @@ internal sealed record Writing(IReadOnlyList<(string Name, long Size, long After
 internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyList<string>> running, Func<Writing, string?> backup)
 {
     /// <summary>"An older version" in the comments: some players' game files and notes still hold what one wrote.</summary>
-    public const string Version = "1.0.0";
+    public const string Version = "1.0.1";
     public const string P01 = "DataPC_patch_01.forge", R01 = "DataPC_Resources_patch_01.forge", DataPc = "DataPC.forge", Resources = "DataPC_Resources.forge";
     public readonly Store Store = new(game);
     public string Game => game;
@@ -100,11 +100,11 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
         bool older = saved is not null && saved.Version != Version; int[] mods = [.. slots.Where(x => x.Value.Table is not null).Select(x => x.Key)];
         if (saved is not null && s == State.Intact && (older || !mods.SequenceEqual(saved.Mods ?? []))) Store.Save(saved with { Version = Version, Mods = mods });
         int[] lost = s == State.Intact ? [] : [.. (saved?.Mods ?? []).Except(mods).Order()];
-        // (only for who has had the belts: before that nothing of this program's could be the cause)
-        List<ModRecord> gone = []; if (saved is not null) { (_mods, gone) = Look(w, w.Taken.Clean, Store.OtherMods()); if (gone.Count == 0) Store.Remember(_mods); }
+        // (only for who has had the belts: before that nothing of this program's could be the cause. After they were taken out, only for what was put back with that and isn't in the unpacked folder yet)
+        List<ModRecord> gone = []; if (saved is not null || Store.Owes.Back.Length > 0) { (_mods, gone) = Look(w, w.Taken.Clean, Store.OtherMods()); if (saved is not null && gone.Count == 0) Store.Remember(_mods); }
         foreach (var f in new[] { w.P, w.R }) Facts.Add(Told(f)); Facts.AddRange(Told(w, s, slots));
         using var res = Open(Resources, FileShare.Read);
-        return new(s, d, wanted.Notes,new(slots.Where(x => w.Taken.Slots.ContainsKey(x.Key)).ToDictionary(x => x.Key, x => Missing(w, res, Recipe.Slots[x.Key - 1], x.Value.Table is null ? null : wanted.Team!.Find(Recipe.Slots[x.Key - 1].Table), wanted.StandIn != 0, wanted.Notes))), earlier, wanted.OneHolster, older, lost, !(w.P.InPlace && w.R.InPlace), !w.P.BootFirst, wanted.StandIn, gone, CanComeBack(w, w.Taken.Clean, gone));
+        return new(s, d, wanted.Notes,new(slots.Where(x => w.Taken.Slots.ContainsKey(x.Key)).ToDictionary(x => x.Key, x => Missing(w, res, Recipe.Slots[x.Key - 1], x.Value.Table is null ? null : wanted.Team!.Find(Recipe.Slots[x.Key - 1].Table), wanted.StandIn != 0, wanted.Notes))), earlier, wanted.OneHolster, older && !w.Now.NoLookKeys, lost, !(w.P.InPlace && w.R.InPlace), !w.P.BootFirst, wanted.StandIn, gone, CanComeBack(w, w.Taken.Clean, gone));
     }
 
     /// <summary><see cref="Others.Look"/> with what each record needs.</summary>
@@ -125,7 +125,12 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
 
     List<ModRecord> _mods = [];
     /// <summary>The player has taken out what is gone, or knows that it can't come back: from now on what is there now counts.</summary>
-    public void Accept() => Store.Remember(_mods);
+    public void Accept()
+    {
+        var there = _mods.Select(r => r.Rec.Id).ToHashSet(); var owed = Store.Owes.Of(there);
+        // (with the belts out, only what is still owed is noted)
+        Store.Remember(Store.Read() is not null ? _mods : [.. Store.OtherMods().Where(r => there.Contains(r.Rec.Id))]); Store.Owe(owed);
+    }
 
     /// <summary>One of the two forges as it was found: who has written it last can be told by the form of its list and by this program's note of its own part.</summary>
     string Told(ForgeFile f) => TextTable.DetailsForge(f.FileName, f.Length, $"{f.Written.ToLocalTime():yyyy-MM-dd HH:mm:ss}", f.Entries.Count, f.Room > f.Entries.Count ? TextTable.DetailsByTool : TextTable.DetailsByGame,
@@ -189,6 +194,15 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
 
     /// <summary>The slots the last <see cref="Add"/> has left in the game.</summary>
     public int[] Have { get; private set; } = [];
+    /// <summary>Those of <see cref="Have"/> that the player is told are empty.</summary>
+    public int[] Empty { get; private set; } = [];
+    /// <summary>The slots without a belt mod: the new ones, or all when none is new. Not one whose belt mod is gone: a repack or another install brings that back, and is told of elsewhere.</summary>
+    /// <param name="before">the slots that were in the game already</param>
+    /// <param name="mods">those that had a belt mod when the program last found all in place</param>
+    internal static int[] Without(SortedDictionary<int, Content> slots, IEnumerable<int> before, IEnumerable<int> mods)
+    {
+        int[] empty = [.. slots.Where(s => s.Value.Table is null).Select(s => s.Key).Except(mods)], fresh = [.. empty.Except(before)]; return fresh.Length > 0 ? fresh : empty;
+    }
 
     /// <summary>The name TEAMMATE_Template.data has in an unpacked folder: in the player's (then it is known), or, with none, the one a first unpack would give it. <c>Further</c>: <see cref="Unpacked.TeamFurther"/>.</summary>
     public (string Name, bool Known, bool? Further) TeamFile(string? root)
@@ -199,6 +213,8 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
 
     /// <summary>What the last look into the player's unpacked folder has to say of mods' files in a TEAMMATE_Template folder with the wrong number.</summary>
     public List<string> Astray { get; private set; } = [];
+    /// <summary>The last look at what goes into that folder found a change of another mod that can't (<see cref="LeftOut"/>, in <see cref="Astray"/> too).</summary>
+    public bool Stuck { get; internal set; }
     /// <summary>(It is said beside whatever else was looked for: a file in use there must not stop that.)</summary>
     void Strays(Work w)
     {
@@ -219,19 +235,24 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
         Called(w); if (slot > 0) if (name is null) Names.Remove(slot); else Names[slot] = name;
         var clean = back is { Count: > 0 } ? Others.Back(w.Taken.Clean, back) : w.Taken.Clean;
         var wanted = Belts.Add(clean, w.Looks, slots, w.Taken.Strings, Names); wanted.InOrderOf(w.Now);
-        Have = [.. slots.Keys];
+        Have = [.. slots.Keys]; Empty = Without(slots, w.Taken.Slots.Keys, Store.Read()?.Mods ?? []);
         if (Belts.Compare(w.Now, w.Taken, wanted).State == State.Intact && w.P.InPlace && w.P.BootFirst && w.R.InPlace) return false;
         string? carrier = clean.Cloth is null ? Datafile.Hash(w.Looks.Cloth.Recs) : null;
         Proof(wanted, w.Looks, clean, TextTable.StopProof);
         Notes = wanted.Notes;
         // what is gone and hasn't been put back stays noted: nobody has said that it may go
         var (mods, gone) = Look(w, clean, Store.OtherMods());
+        if (back is { Count: > 0 }) Owe(back);
         // the models first: until the other file names them, nothing looks for them
         Write(w, wanted, [R01, P01], anew: back is { Count: > 0 });
         Store.Remember([.. mods, .. gone.Where(r => mods.All(m => (m.File, m.Rec.Id) != (r.File, r.Rec.Id)))]);
         var saved = Store.Read(); Store.Save(new Saved(Version, carrier, Have, saved?.Folder, Names, saved?.Mods), true);
         return true;
     });
+
+    /// <summary>Notes what other mods get back in the game: the unpacked folder needs it too, or the next repack takes it out again. Before anything is written: the second of the two files may fail, or the window
+    /// be closed, and with the change in the game nothing would tell of it any more. (Where nothing gets written, the next start finds it gone and asks again.)</summary>
+    void Owe(IEnumerable<ModRecord> back) => Store.Owes = Store.Owes.And(back.Select(r => r.Rec.Id));
 
     static void Proof(Parts wanted, Looks looks, Parts clean, string otherwise)
     {
@@ -240,33 +261,69 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
 
     /// <summary>The files that bring the belts into the player's unpacked folder <paramref name="root"/>, with these slots and what stands in them there; with none
     /// (null), those that take the belts out of it. They are written into this program's own folder: the player copies them.</summary>
-    /// <param name="back">the IDs of other mods' records that have been put back into the game: where that folder lacks them too, they go in there as well</param>
+    /// <param name="back">the IDs of other mods' records that have been put back into the game (<see cref="Owed.Back"/>): where that folder lacks them too, they go in there as well, also when the belts go out</param>
     /// <param name="both">what only the file of a datafile has goes into what is unpacked further too (<see cref="Export.Only"/>)</param>
-    public Export Files(string root, int[]? slots, ulong[]? back = null, bool both = false)
+    /// <param name="keep">the belts are out already, and this only brings what other mods got back: where a belt mod's own content for a slot is all there is, it stays</param>
+    public Export Files(string root, int[]? slots, ulong[][]? back = null, bool both = false, bool keep = false)
     {
         // (an earlier run's stay until these are whole: if this fails, they are still the player's only way)
         // the game's own files are done by then: what stops this is about the folder
-        try { return ForFolder(root, slots, back ?? [], both); }
+        try { return ForFolder(root, slots, back ?? [], both, keep && slots is null); }
         catch (RefusalException ex) when (ex.Code is not ("OODLE" or "FORGE" or "SOURCE" or "BUSY" or "SPACE" or "OUTPUT" or "UNPACKED")) { throw new RefusalException("UNPACKED", TextTable.StopFolder(ex.Problem), ex.Why, ex.After); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new RefusalException("OUTPUT", TextTable.StopFolderWrite, ex.Message, inner: ex); }
         finally { Store.Clean(); }
     }
 
-    Export ForFolder(string root, int[]? slots, ulong[] back, bool both)
+    /// <summary>Of what came back into the game, what goes into the unpacked folder: all that is missing there; or, when that can't be, all but what can't, with what came back together with it.</summary>
+    /// <param name="lacks">what of these isn't there; <paramref name="can"/>: whether these can go in</param>
+    internal static List<ModRecord> Missing(IReadOnlyList<List<ModRecord>> back, Func<List<ModRecord>, List<ModRecord>> lacks, Func<List<ModRecord>, bool> can)
     {
-        var notes = new List<string>(); string? carrier = Store.Read()?.Carrier; var noted = back.Length == 0 ? [] : Store.OtherMods().Where(r => back.Contains(r.Rec.Id)).ToList();
+        if (back.Count == 0) return []; var all = lacks([.. back.SelectMany(b => b)]); if (all.Count == 0 || can(all)) return all;
+        // (one by one onto those that can: one may need another)
+        var put = new List<ModRecord>(); var left = back.Count == 1 ? [] : back.Select(lacks).Where(l => l.Count > 0).ToList();
+        while (left.Find(l => can([.. put, .. l])) is { } next) { put.AddRange(next); left.Remove(next); }
+        return put;
+    }
+
+    /// <summary>The note on what came back into the game and can't go into the unpacked folder, because files of its mod are missing there; null for none.</summary>
+    internal static string? LeftOut(IReadOnlyCollection<ModRecord> l)
+    {
+        const int most = 5; var names = l.Select(r => r.Called).Distinct().ToList(); if (names.Count == 0) return null;
+        return TextTable.NoteBackLeft(names.Count <= most + 1 ? string.Join(", ", names) : TextTable.NamesMore(string.Join(", ", names.Take(most)), names.Count - most, TextTable.FileDetails), names.Count == 1);
+    }
+
+    /// <summary>The slots whose belt mods go with the belts.</summary>
+    /// <param name="slots">what stands in the slots; <paramref name="then"/>: the parts without the belts; <paramref name="ours"/>: whether a slot's table is this program's own, for an empty slot</param>
+    internal static IEnumerable<int> Goes(SortedDictionary<int, Content> slots, Parts then, Func<int, DatafileRecord, bool> ours) => slots.Where(s => s.Value.Table is { } t && then.Team?.Find(t.Id) is null && !ours(s.Key, t)).Select(s => s.Key);
+
+    /// <summary>Whether a slot's table is this program's own, for an empty slot. Taking out reads no looks, so the game's own belts are read for this question alone, once and only when there is a table to ask
+    /// about. Whatever goes wrong with that must not stop the take-out: then nobody can tell, and every table counts as a belt mod's.</summary>
+    /// <param name="unsure">called when they can't be read</param>
+    internal static Func<int, DatafileRecord, bool> Own(Func<Func<int, DatafileRecord, bool>> read, Action unsure)
+    {
+        Func<int, DatafileRecord, bool>? own = null;
+        return (slot, table) => { try { return (own ??= read())(slot, table); } catch (Exception) { unsure(); own = (_, _) => false; return false; } };
+    }
+
+    Export ForFolder(string root, int[]? slots, ulong[][] back, bool both, bool keep)
+    {
+        var notes = new List<string>(); string? carrier = Store.Read()?.Carrier; var mods = back.Length == 0 ? [] : Store.OtherMods(); List<List<ModRecord>> noted = [.. back.Select(b => mods.Where(r => b.Contains(r.Rec.Id)).ToList()).Where(l => l.Count > 0)];
         using (var w = Read(FileShare.Read, slots is not null, root, notes))
         {
+            List<ModRecord> stuck = [];     // what came back into the game and can't go in here
             Parts Target(Parts now, Belts.Taken taken, List<ModRecord> more)
             {
-                if (slots is null) return taken.Clean;
-                var clean = taken.Clean; var lacks = noted.Count == 0 ? [] : Look(w, clean, noted).Gone; List<ModRecord> put = [.. more, .. CanComeBack(w, clean, lacks) ? lacks : []]; if (put.Count > 0) clean = Others.Back(clean, [.. put.DistinctBy(r => (r.File, r.Rec.Id))]);
+                var clean = keep && now.OnlySlotContent ? now : taken.Clean; List<ModRecord> put = [.. more, .. Missing(noted, l => Look(w, clean, l).Gone, l => CanComeBack(w, clean, l))]; if (put.Count > 0) clean = Others.Back(clean, [.. put.DistinctBy(r => (r.File, r.Rec.Id))]);
+                if (now == w.Now && noted.Count > 0) stuck = Look(w, clean, [.. noted.SelectMany(l => l)]).Gone;
+                if (slots is null) return clean;
                 var all = new SortedDictionary<int, Content>(taken.Slots); foreach (int n in slots) all.TryAdd(n, new Content());
                 var t = Belts.Add(clean, w.Looks, all, taken.Strings, Names); t.InOrderOf(now);
                 Proof(t, w.Looks, clean, TextTable.StopProofFolder);
                 return t;
             }
-            Strays(w); var target = Target(w.Now, w.Taken, []); List<ModRecord> only = [], other = [];
+            bool unsure = false; var ours = Own(() => { using var res = Open(Resources, FileShare.Read); var l = Looks.Read(w.Data, res, w.Oodle); return (slot, table) => l.Empty(Recipe.Slots.First(b => b.Number == slot), table, [Recipe.ThighHolster, 0]); }, () => unsure = true);
+            Strays(w); var target = Target(w.Now, w.Taken, []); List<ModRecord> only = [], other = []; HashSet<int> takes = slots is null ? [.. Goes(w.Taken.Slots, target, ours)] : [];
+            Stuck = stuck.Count > 0; if (LeftOut(stuck) is { } says) { Astray.Add(says); Facts.AddRange(stuck.GroupBy(r => r.FileName).Select(g => TextTable.DetailsMods(g.Key, string.Join(", ", g.Select(r => r.Called).Distinct())))); }
             // a datafile unpacked further may hold other records than the file it came from: mods' files copied in, and not repacked yet
             var more = w.Now.Datafiles.SelectMany(d => w.P.Find(d.Id)?.File is { } f ? Unpacked.Further.All(f, d, notes) : []).ToList();
             Parts Instead(Parts g, Unpacked.Further q) => Belts.Same(q.Data, g.Datafiles.First(d => d.Id == q.Data.Id)) ? g : g.With(q.Data);
@@ -278,9 +335,11 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
                     try
                     {
                         var taken = Belts.Subtract(at, w.Looks, carrier, Store.Read()?.Names);
-                        // (the ones that count are all in here; a mod tool makes the file of them, and what only the file had is gone then)
-                        if (q.Counts && slots is not null) foreach (var c in more.Where(c => c.Counts)) { var (a, b) = Apart(w, taken.Clean, c.Data.Id); only.AddRange(a); other.AddRange(b); }
-                        made[at] = then = Target(at, taken, q.Counts && both ? only : []);
+                        // (the ones that count are all in here; a mod tool makes the file of them, and what only the file had is gone then. This is looked at once, with whichever folder comes first:
+                        // an old one can hold the same as the file it came from, and is then the state that counts)
+                        if (at == now && slots is not null) foreach (var c in more.Where(c => c.Counts)) { var (a, b) = Apart(w, taken.Clean, c.Data.Id); only.AddRange(a); other.AddRange(b); }
+                        made[at] = then = Target(at, taken, at == now && both ? only : []);
+                        if (slots is null && at == now) takes.UnionWith(Goes(taken.Slots, then, ours));
                     }
                     catch (RefusalException ex) when (!q.Counts) { notes.AddRange(Unpacked.Further.Useless(q.Folder, w.P.Find(q.Data.Id)!.File!, ex)); continue; }
                 if (then.Datafiles.FirstOrDefault(d => d.Id == q.Data.Id) is { } data) further.Add((q, data));
@@ -293,14 +352,18 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
             HalfDone.Folder(Store.ExportPart);
             var x = Unpacked.Write(Store.ExportPart, w.P, w.R, w.Now, target, further, notes);
             if (x.Files.Count > 0 && unlike > 0) notes.Add(TextTable.NoteUnlike);
-            foreach (var (f, name) in new[] { (w.P, P01), (w.R, R01) }) Facts.Add(f.Entries.Count > 0 && f.Entries[0].File is not null ? TextTable.DetailsUnpacked(name, f.Entries.Count, f.Entries.Sum(e => e.Beaten.Count)) : TextTable.DetailsNotUnpacked(name));
-            foreach (var q in more) Facts.Add(TextTable.DetailsFurther(Path.GetRelativePath(root, q.Folder), q.Files.Count, q.Counts));
-            Facts.Add(TextTable.DetailsFolderFound(w.Taken.Found, x.Fresh.Length, x.Files.Count - x.Fresh.Length, x.Delete.Count));
+            Facts.Add(Told(root, w.P, w.R, more, TextTable.DetailsFolderFound(w.Taken.Found, x.Fresh.Length, x.Files.Count - x.Fresh.Length, x.Delete.Count)));
             // (with nothing to do, earlier files that something has open are nobody's trouble)
             if (x.Files.Count > 0) Store.ShowExport(); else try { Store.DropExport(); } catch (RefusalException) when (x.Delete.Count == 0) { }
-            return x with { Folder = Store.ExportFolder, Only = both ? [] : only, Other = other };
+            return x with { Folder = Store.ExportFolder, Only = both ? [] : only, Other = other, Takes = [.. takes.Order()], Unsure = unsure };
         }
     }
+
+    /// <summary>One look into the unpacked folder, as one fact of several lines: details.txt leaves out a fact it has already, and in the look after copying a folder with as many files as
+    /// before would seem to be gone.</summary>
+    internal static string Told(string root, ForgeFile p, ForgeFile r, IEnumerable<Unpacked.Further> more, string found) => string.Join("\r\n",
+        [.. new[] { (p, P01), (r, R01) }.Select(q => q.Item1.Entries is [{ File: not null }, ..] l ? TextTable.DetailsUnpacked(q.Item2, l.Count, l.Sum(e => e.Beaten.Count)) : TextTable.DetailsNotUnpacked(q.Item2)),
+            .. more.Select(q => TextTable.DetailsFurther(Path.GetRelativePath(root, q.Folder), q.Files.Count, q.Counts)), found]);
 
     static (List<ModRecord> Only, List<ModRecord> Other) Apart(Work w, Parts further, ulong id) { try { return Apart(w.Taken.Clean, further, id, w.Games); } catch (InvalidDataException) { return ([], []); } }
     internal static (List<ModRecord> Only, List<ModRecord> Other) Apart(Parts clean, Parts further, ulong id, Func<ulong, Datafile?> games)
@@ -379,18 +442,24 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
 
     /// <summary>The belts taken out: only what this program added goes, everything else stays as it is. False when there was nothing to take out.</summary>
     /// <param name="form">nothing is taken out: only the form that an older version left the files in is put right</param>
-    public bool Remove(bool form = false) => Whole(() =>
+    /// <param name="back">records of other mods to put back: also where the game has no belts</param>
+    public bool Remove(bool form = false, IReadOnlyCollection<ModRecord>? back = null) => Whole(() =>
     {
+        bool more = back is { Count: > 0 };
         NotRunning();
         say(TextTable.AddReading);
         using var w = Read(FileShare.None, false);
         // (a take-out by an older version could leave the list of files, or the start-up file, at the end)
-        if ((form || w.Taken.Found == 0) && w.P.InPlace && w.P.BootFirst && w.R.InPlace) return false;
+        if ((form || w.Taken.Found == 0) && !more && w.P.InPlace && w.P.BootFirst && w.R.InPlace) return false;
         // what names the models first, then the models
-        Write(w, form ? w.Now : w.Taken.Clean, [P01, R01], true);
+        var clean = form ? w.Now : w.Taken.Clean; if (more) { clean = Others.Back(clean, back!); Owe(back!); }
+        Write(w, clean, [P01, R01], true, more);
         if (!form) Store.Forget();
         return true;
     });
+
+    /// <summary>Whether <see cref="Remove"/> can read what it needs: less than <see cref="Check"/>, but the same two forges and the same texts. Writes nothing.</summary>
+    public bool CanRemove() { try { using var w = Read(FileShare.None, false); return true; } catch (Exception ex) when (ex is RefusalException or IOException or UnauthorizedAccessException) { return false; } }
 
     /// <summary>True when the last <see cref="Remove"/> gave the files back exactly as they were before the belts.</summary>
     public bool Restored { get; private set; }
@@ -442,7 +511,7 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
         foreach (var f in all) f.From.CheckCount(f.Entries.Count);
         Store.NoLink([.. all.Select(f => f.From.FileName)]); foreach (var f in all) Append.NoHardLink(f.From);
 
-        var parts = all.Select(f => f.From == w.P && !(out_ && CutsBack(w.P)) ? WriteWhole(f.From, f.Entries, f.Right, w.Taken.Found == 0, out_, anew) : WriteEnd(f.From, f.Entries, f.Right, w.Taken.Found == 0, out_)).ToList();
+        var parts = all.Select(f => f.From == w.P && !(out_ && !anew && CutsBack(w.P)) ? WriteWhole(f.From, f.Entries, f.Right, w.Taken.Found == 0, out_, anew) : WriteEnd(f.From, f.Entries, f.Right, w.Taken.Found == 0, out_)).ToList();
         var plan = new Writing([.. parts.Select(f => (f.From.FileName, f.From.Length, f.After))], Needed(parts.Select(f => (f.Grows, f.Most))), parts.Find(f => f.Whole)?.From.FileName);
         Store.Create();
         Space(game, plan.Need, TextTable.StopSpaceGame, plan.Twice is null ? "the new data goes to the end of the files" : $"{plan.Twice} is written a second time before the old one goes");
@@ -519,7 +588,8 @@ internal sealed class Patcher(string game, Action<string> say, Func<IReadOnlyLis
             catch (Exception ex) when (ex is RefusalException or IOException or UnauthorizedAccessException)
             {
                 throw new RefusalException((ex as RefusalException)?.Code ?? "DISK", ex is RefusalException ? ex.Message : TextTable.StopWriteDisk, (ex as RefusalException)?.Why ?? ex.Message,
-                    (open(name) ? TextTable.StopHalf(name) : done is null ? TextTable.StopNothing : TextTable.StopOneDone(again)));
+                    // (that one says already what to do: the next start looks at both files)
+                    ex is RefusalException { Code: "MEANWHILE" } ? null : open(name) ? TextTable.StopHalf(name) : done is null ? TextTable.StopNothing : TextTable.StopOneDone(again));
             }
     }
 

@@ -640,6 +640,26 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void A_file_that_something_has_open_isnt_passed_over_in_the_look_for_clashing_numbers()
+    {
+        // the player's unpacked folder and what was made for another slot: each has a file that could use the same number for something else
+        Download(Thigh); string there = _t[@"root\DataPC_Resources_patch_01.forge\1_-_Another.data"], made = _t[@"slot\res\1_-_Another.data"]; foreach (var p in new[] { there, made }) { Directory.CreateDirectory(Path.GetDirectoryName(p)!); File.WriteAllBytes(p, DatafileCodec.Build([Make.Thing(Pouch, Mesh, "Another mod's")])); }
+        var c = Read(); var v = c.Versions.Single(v => v.Models.Any(p => p.Id == Pouch)); c.Use(v); List<ModFile> Own(bool colour = false) => c.OwnOrUnplaced(c.Needs(v.Models), Recipe.Slots[25], colour, [_t["slot"]], _t["root"]).Files;
+        Assert.Contains("Pouch_BeltSlot26", Own().Select(f => f.Name));
+        foreach (var (p, colour) in new[] { (there, false), (made, true) })
+            using (File.Open(p, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var ex = Assert.Throws<RefusalException>(() => Own(colour)); Assert.Equal(("BUSY", TextTable.StopCantOpen("1_-_Another.data"), TextTable.ConvertNothing), (ex.Code, ex.Problem, ex.After)); Assert.StartsWith(p, ex.Why);
+            }
+        // one that opens, but whose content something has locked: the same, and not the download's fault
+        using (var part = File.Open(there, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) { part.Lock(0, part.Length); foreach (bool colour in new[] { false, true }) { var ex = Assert.Throws<RefusalException>(() => Own(colour)); Assert.Equal(("BUSY", TextTable.StopCantOpen("1_-_Another.data")), (ex.Code, ex.Problem)); } part.Unlock(0, part.Length); }
+        // open for a moment only, as by a virus scanner: waited for
+        var held = File.Open(there, FileMode.Open, FileAccess.Read, FileShare.None); var free = new Thread(() => { Thread.Sleep(700); held.Dispose(); }); free.Start(); Assert.Contains("Pouch_BeltSlot26", Own().Select(f => f.Name)); free.Join();
+        // one that isn't a datafile is passed over as ever
+        File.WriteAllBytes(_t[@"root\DataPC_Resources_patch_01.forge\2_-_Broken.data"], [1, 2, 3]); Assert.Contains("Pouch_BeltSlot26", Own().Select(f => f.Name));
+    }
+
+    [Fact]
     public void Another_file_of_that_name_or_one_that_cant_be_copied_is_seen_to_before_anything_is_written()
     {
         // the player's unpacked folder has another file under this name: this one gets the slot's
@@ -883,6 +903,55 @@ public sealed class ConverterTests : IDisposable
         Table(@"team\1_-_Hip", Make.Table(Hip, "Hip", [(2, Make.Sub), (3, Make.Skeleton)], new Make.R(1, 1, [Make.Male], (2, Make.Sub, Make.MaleBody), (3, Make.Skeleton, OwnHolster)), new Make.R(2, 0, [Make.Female], (2, Make.Sub, Make.FemaleBody), (3, Make.Skeleton, hers))));
         var c = Read(); Assert.Empty(c.Skipped); var t = c.Table(Recipe.Slots[0], c.Versions[0], new HashSet<Part>());
         Assert.Contains($"6:{OwnHolster:X}", Row(t, 0)); Assert.Contains($"6:{hers:X}", Row(t, 1)); Assert.Equal(["Holster", "Hers"], c.Needs(c.Versions[0].Holsters).Select(f => f.Name));
+    }
+
+    [Fact]
+    public void A_file_that_versions_lack_is_told_once_with_their_number_and_their_rows()
+    {
+        // five rows with a belt, four of them with the holster too
+        const ulong small = 0x3000000077; static (uint, uint, ulong)[] Row_(bool holster, params ulong[] more) => [(2, Make.Visual, Belt), .. holster ? [(3u, Make.Skeleton, OwnHolster)] : Array.Empty<(uint, uint, ulong)>(), .. more.Select((m, i) => ((uint)(6 + i), Make.Visual, m))];
+        void Rows(bool all, params ulong[] last) => Table(@"team\1_-_Eyes", Make.Table(Eyes, "Eyes", [.. Columns, (3, Make.Skeleton), (6, Make.Visual), (7, Make.Visual)],
+            new Make.R(0xE1, 1, [], [(1, Make.Sub, Blue), .. Row_(all)]), new Make.R(0xE2, 0, [], [(1, Make.Sub, Green), .. Row_(true)]), new Make.R(0xE3, 0, [], Row_(true)), new Make.R(0xE4, 0, [], Row_(true)), new Make.R(0xE5, 0, [], Row_(true, last))));
+        const string part = "need a skeleton part (0x3000000004) that isn't in the folder you gave or in your game: ", where = @"'1_-_Eyes' (team\1_-_Eyes.BuildTable)", end = ". If you didn't give the whole download, start again with its top folder.";
+        Download(Thigh); Rows(false); File.Delete(_t[@"mod\res\1_-_Holster.data"]); var c = Read(); string its = where.Replace("1_-_Eyes'", "Eyes'"); Assert.Equal($"4 versions of this belt {part}rows 2 to 5 of {its}{end}", Assert.Single(c.Skipped)); Assert.Single(c.Versions);
+        // no version is left, for that one reason
+        Rows(true); c = Read(); Assert.Empty(c.Versions); Assert.Equal($"5 versions of this belt {part}rows 1 to 5 of {its}{end}", Assert.Single(c.Skipped)); var ex = App.NoVersion(c); Assert.Equal(("DOWNLOAD", TextTable.StopMissingBeltFile(TextTable.FileDetails), TextTable.ConvertNothing), (ex.Code, ex.Problem, ex.After));
+        // two files, one of which only one row lacks: a line each, also where one row lacks both
+        Rows(true, small); c = Read(); Assert.Equal([$"5 versions of this belt {part}rows 1 to 5 of {its}{end}", $"1 version of this belt needs a model (0x3000000077) that isn't in the folder you gave or in your game: row 5 of {its}{end}"], c.Skipped); Assert.Equal(TextTable.StopMissingBeltFiles(TextTable.FileDetails), App.NoVersion(c).Problem);
+        // another reason beside it: this one alone wouldn't help
+        Put(@"res\1_-_bad.data", [1, 2, 3]); c = Read(); Assert.Equal(3, c.Skipped.Count); Assert.Equal(TextTable.StopNoVersion, App.NoVersion(c).Problem); File.Delete(_t[@"mod\res\1_-_bad.data"]);
+        // with both files there it is a belt like any other
+        Data(@"res\1_-_Holster", Make.Bones(OwnHolster, "Holster", Thigh)); Data(@"res\1_-_Small", Make.Thing(small, Mesh, "Small")); c = Read(); Assert.Empty(c.Skipped); Assert.Equal(2, c.Versions.Count);
+    }
+
+    [Fact]
+    public void A_file_is_only_missing_once_the_game_and_the_versions_own_folders_were_asked_for_it()
+    {
+        // the table names a model that is only a record in another one's file, and that file is in the game alone, put there by a mod: in either order, and also when only a file of the download leads there
+        const ulong inside = 0x3000000077; void Eyes_(params ulong[] models) => Table(@"team\1_-_Eyes", Make.Table(Eyes, "Eyes", [.. Columns, (6, Make.Visual), (7, Make.Visual)], new Make.R(0xE1, 1, [], [(1, Make.Sub, Blue), .. models.Select((m, i) => ((uint)(i == 0 ? 2 : 5 + i), Make.Visual, m))]), new Make.R(0xE2, 0, [], (1, Make.Sub, Green))));
+        foreach (var named in new[] { false, true })
+        {
+            Download(Thigh); Data(@"res\1_-_Belt", named ? Make.Thing(Belt, Mesh, "Belt", Pouch) : Make.Thing(Belt, Mesh, "Belt")); Data(@"res\1_-_Pouch", Make.Thing(Pouch, Mesh, "Pouch"), Make.Thing(inside, Mesh, "Inside")); Eyes_(named ? [Belt, inside] : [Belt, Pouch, inside]);
+            var whole = Assert.Single(Read().Versions); OnlyInGame("Pouch"); var c = Read(); Assert.Empty(c.Skipped); Assert.Equal(whole.Models.Select(m => m.Id), Assert.Single(c.Versions).Models.Select(m => m.Id));
+        }
+        // one that is nowhere stands in front of the file that only the game has: what is in that file isn't called missing too. And one number is one file, whatever a body's row calls it
+        const ulong nowhere = 0x3000000078; Download(Thigh); Data(@"res\1_-_Belt", Make.Thing(Belt, Mesh, "Belt")); Data(@"res\1_-_Pouch", Make.Thing(Pouch, Mesh, "Pouch"), Make.Thing(inside, Mesh, "Inside")); Eyes_(Belt, nowhere, Pouch, inside); OnlyInGame("Pouch");
+        var lacks = Read(); Assert.Equal(1, lacks.OnlyMissing); Assert.Contains("(0x3000000078)", Assert.Single(lacks.Skipped));
+        // two that are nowhere, one on each side of that file: both are named at once
+        Eyes_(Belt, nowhere, Pouch, nowhere + 1); lacks = Read(); Assert.Equal(2, lacks.OnlyMissing); Assert.Equal(2, lacks.Skipped.Count);
+        Table(@"team\1_-_Eyes", Make.Table(Eyes, "Eyes", [.. Columns, (6, Make.Visual), (7, Make.Skeleton)], new Make.R(1, 1, [Make.Male], (2, Make.Visual, Belt), (6, Make.Visual, nowhere)), new Make.R(2, 0, [Make.Female], (2, Make.Visual, Belt), (7, Make.Skeleton, nowhere)), new Make.R(3, 0, [], (2, Make.Visual, Belt), (7, Make.Skeleton, nowhere)))); lacks = Read(); Assert.Equal(1, lacks.OnlyMissing); Assert.StartsWith("2 versions of this belt need a model (0x3000000078)", Assert.Single(lacks.Skipped));
+        // the usual table names a part that is nowhere, and two folders have tables and belts of their own that do without it
+        Directory.Delete(_t["mod"], true); const ulong sub = 0x2000000009; DatafileRecord Sub_(params (uint, uint, ulong)[] l) => Make.Table(sub, "Sub", [(2, Make.Visual), (6, Make.Visual)], new Make.R(1, 1, [], l));
+        Table("1_-_Eyes", Make.Table(Eyes, "Eyes", [.. Columns, (5, Make.Sub)], new Make.R(0xE1, 1, [], (1, Make.Sub, Blue), (5, Make.Sub, sub)), new Make.R(0xE2, 0, [], (1, Make.Sub, Green)))); Table("1_-_Sub", Sub_((2, Make.Visual, Belt), (6, Make.Visual, inside)));
+        foreach (var d in new[] { "A", "B" }) { Table($@"{d}\1_-_Sub", Sub_((2, Make.Visual, Belt))); Data($@"{d}\1_-_Belt", Make.Thing(Belt, Mesh, "Belt " + d)); }
+        var two = Read(); Assert.True(two.Versions.Select(v => v.Folder).Order().SequenceEqual(["A", "B"]), string.Join(" | ", two.Skipped));
+    }
+
+    [Fact]
+    public void A_table_with_rows_for_each_body_and_others_is_named_without_a_row_number_for_the_first()
+    {
+        Download(Thigh); Table(@"team\1_-_Eyes", Make.Table(Eyes, "Eyes", [.. Columns, (6, Make.Visual)], new Make.R(1, 1, [Make.Male], (2, Make.Visual, Belt), (6, Make.Visual, 0x3000000077)), new Make.R(2, 0, [Make.Female], (2, Make.Visual, Belt), (6, Make.Visual, 0x3000000077)), new Make.R(3, 0, [], (2, Make.Visual, Belt), (6, Make.Visual, 0x3000000077))));
+        string said = Assert.Single(Read().Skipped); Assert.StartsWith("2 versions of this belt need a model (0x3000000077)", said); Assert.DoesNotContain("rows 0", said); Assert.DoesNotContain("row 0", said); Assert.Contains(@"in your game: 'Eyes' (team\1_-_Eyes.BuildTable); row 3 of 'Eyes' (", said.Replace("1_-_Eyes'", "Eyes'"));
     }
 
     [Fact]

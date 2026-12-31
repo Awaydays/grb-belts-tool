@@ -164,6 +164,28 @@ public sealed class AppendTests : IDisposable
     }
 
     [Fact]
+    public void An_undo_after_a_wrong_result_leaves_a_file_alone_that_something_else_has_written_meanwhile()
+    {
+        // a whole repack, longer or shorter than what this program wrote
+        foreach (int more in new[] { 900, 300_000 })
+        {
+            Fresh(); var other = ForgeTests.Tool(50, E(3, 100, 3), E(4, 70_000, 3), E(0x91, 9), E(0x10, 8), E(0x20, more)); var ex = Assert.Throws<RefusalException>(() => Change(Belts, null, () => { File.WriteAllBytes(A, other); return false; }));
+            Assert.Equal(("MEANWHILE", TextTable.StopMeanwhile("a.forge")), (ex.Code, ex.Problem)); Assert.Equal(other, File.ReadAllBytes(A)); Assert.Empty(_s.Begun()); Assert.False(Append.Recover(_s, _t.Dir));
+        }
+        // nobody is told then that nothing was changed, nor which option to choose at the next start: that one looks at both files
+        RefusalException Told(params (string, Action)[] l) => Assert.Throws<RefusalException>(() => Patcher.InTurn(l, "2", _ => false)); Action meanwhile = () => throw new RefusalException("MEANWHILE", TextTable.StopMeanwhile("b"));
+        Assert.Equal(TextTable.StopMeanwhile("b"), Told(("b", meanwhile)).Message); Assert.Equal(TextTable.StopMeanwhile("b"), Told(("a", () => { }), ("b", meanwhile)).Message); Assert.EndsWith(TextTable.StopOneDone("2"), Told(("a", () => { }), ("b", () => throw new RefusalException("BUSY", "x"))).Message); Assert.EndsWith(TextTable.StopNothing, Told(("b", () => throw new RefusalException("BUSY", "x"))).Message);
+        // this program's own file with a few bytes changed in it since, or one that a failing disk garbles without anybody writing it: both go back
+        foreach (bool touched in new[] { true, false })
+        {
+            var was = Fresh(); Assert.Equal("READBACK", Assert.Throws<RefusalException>(() => Change(Belts, null, () =>
+            {
+                var time = File.GetLastWriteTimeUtc(A); using (var s = File.OpenWrite(A)) { s.Position = touched ? s.Length - 3 : 0x41A; s.Write([9, 9]); } if (!touched) File.SetLastWriteTimeUtc(A, time); return false;
+            })).Code); Assert.Equal(was, File.ReadAllBytes(A)); Assert.Empty(_s.Begun());
+        }
+    }
+
+    [Fact]
     public void What_something_else_has_put_there_since_is_left_alone()
     {
         // before the write: its time or its length has changed

@@ -28,6 +28,9 @@ internal sealed class Window(TextReader input, TextWriter output)
         _empty = 0;
     }
 
+    /// <summary>A text of the program's own with line breaks in it, each line by itself. Not for names from mods or downloads: in <see cref="Say"/> these can't break a line.</summary>
+    public void Text(string s, Tone tone = Tone.Plain) { foreach (var l in s.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) Say(l, tone); }
+
     /// <summary>A path: never broken, so that it can be copied.</summary>
     public void Path(string s) { output.WriteLine(s); _empty = 0; }
 
@@ -35,9 +38,10 @@ internal sealed class Window(TextReader input, TextWriter output)
     public void Gap(int lines = 1) { for (; _empty < lines; _empty++) output.WriteLine(); }
 
     /// <summary>A question by itself, and below it the place for the answer; null at the end of the input.</summary>
-    public string? Ask(string question)
+    /// <param name="above">the line in front of it, when it has two</param>
+    public string? Ask(string question, string? above = null)
     {
-        Gap(); Say(question, Tone.Question); output.Write("  > "); var s = input.ReadLine()?.Trim();
+        Gap(); if (above is not null) Say(above, Tone.Question); Say(question, Tone.Question); output.Write("  > "); var s = input.ReadLine()?.Trim();
         output.WriteLine(); _empty = 1;
         return s;
     }

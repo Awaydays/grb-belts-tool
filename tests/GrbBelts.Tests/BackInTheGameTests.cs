@@ -95,7 +95,7 @@ public class BackInTheGameTests
     [Fact]
     public void A_new_slot_with_a_name_is_told_in_one_line()
     {
-        Assert.Equal("Belt slot 04 is in your game now, and it's called '04 Wolf Belt'.", App.InGame(Usual, true, "04 Wolf Belt")); Assert.Equal(TextTable.NeedDone(Usual), App.InGame(Usual, true, null)); Assert.Equal(TextTable.NeedDone(Usual), App.InGame(Usual, true, Usual));
+        Assert.Equal("Belt slot 04 is in your game now, and it's called '04 Wolf Belt'.", App.InGame(Usual, true, "04 Wolf Belt")); Assert.Equal(TextTable.NeedDone(Usual), App.InGame(Usual, true, null)); Assert.Equal("Belt slot 04 is in your game now, and it has its usual name again.", App.InGame(Usual, true, Usual));
         // a slot that was there
         Assert.Equal(TextTable.NameDone(Usual, "Wolf Belt"), App.InGame(Usual, false, "Wolf Belt")); Assert.Equal(TextTable.NameBack(Usual), App.InGame(Usual, false, Usual));
     }
@@ -103,9 +103,9 @@ public class BackInTheGameTests
     [Fact]
     public void The_copy_of_a_file_of_the_games_on_the_list_is_explained_and_only_then()
     {
-        string own = @"DataPC_patch_01.forge\2409_-_MIS_Becker_RifleY1E2.data", slot = @"DataPC_patch_01.forge\2410_-_DBUnlockable_StandardBelt.data", says = TextTable.CopyDeleteOwn("MIS_Becker_RifleY1E2");
-        string with = App.HowToCopy(["1. Copy", "2. Delete"], [own, slot], true, []); int at = with.IndexOf(says); Assert.True(at > with.IndexOf("2. Delete") && at < with.IndexOf(TextTable.CopyDeleteWindows));
-        Assert.All(new[] { App.HowToCopy(["1. Copy"], [slot], true, []), App.HowToCopy(["1. Copy"], [], false, []), App.HowToCopy(["1. Copy"], [@"DataPC_patch_01.forge\12_-_Not MIS_Becker_RifleY1E2.data"], true, []) }, s => Assert.DoesNotContain("has a name from the game", s));
+        string own = @"DataPC_patch_01.forge\2409_-_MIS_Becker_RifleY1E2.data", slot = @"DataPC_patch_01.forge\2410_-_DBUnlockable_StandardBelt.data", says = TextTable.CopyDeleteOwn("MIS_Becker_RifleY1E2", 1).ReplaceLineEndings("\r\n");
+        var w = new Pending("x", true, 1, []); string with = App.HowToCopy(["  1. Open", "  2. Delete"], [own, slot], w); int at = with.IndexOf(says); Assert.True(at > 0 && at < with.IndexOf("  1. Open"));       // in front of the step that deletes it
+        Assert.All(new[] { App.HowToCopy(["  1. Copy"], [slot], w), App.HowToCopy(["  1. Copy"], [], w with { Out = false }), App.HowToCopy(["  1. Copy"], [@"DataPC_patch_01.forge\12_-_Not MIS_Becker_RifleY1E2.data"], w) }, s => Assert.DoesNotContain("has a name from the game", s));
     }
 
     [Fact]
@@ -177,10 +177,29 @@ public class BackInTheGameTests
     }
 
     [Fact]
+    public void Whoever_is_told_to_choose_2_later_finds_it_in_the_menu()
+    {
+        using var t = new Temp(); foreach (var n in new[] { Patcher.P01, Patcher.R01, Patcher.DataPc }) File.WriteAllText(t[n], "x"); var p = new Patcher(t.Dir, _ => { }, () => [], _ => null); string Offered() => App.OutOfFolder(false, null, p.Store.Unclean, false) ?? "";
+        string Out(string typed, bool asked) { p.Store.Unclean = false; return Typed(typed, a => { a.ForFolder(p, null, null, asked); return null; }).Said; }
+        // taken out of the game: no folder, three wrong paths, one that can't be read; also when the player chose it in the menu
+        Directory.CreateDirectory(t[@"there\" + Patcher.P01]);
+        foreach (bool asked in new[] { false, true })
+            foreach (var (typed, says) in new[] { ("/", TextTable.FolderNoneOut), ("a/b/c", TextTable.FolderGivenUpOut), (t["there"], TextTable.FolderFailedOut) }) { Assert.Contains(says, Out(typed, asked).ReplaceLineEndings("\n")); Assert.Contains("choose 2", says); Assert.Equal(TextTable.MenuRemoveFolderMaybe, Offered()); }
+        // the window closed over the question: noted before it is asked
+        p.Store.Unclean = false; bool noted = false; new App(new Looks(() => noted = p.Store.Unclean), new StringWriter(), () => [], () => []).ForFolder(p, null, null, false); Assert.True(noted);
+        // slots that go in make the note idle
+        Typed("/", a => { a.ForFolder(p, [1], null, false); return null; }); Assert.Equal("", Offered());
+    }
+
+    [Fact]
     public void Lost_belt_mods_are_told_of_although_the_unpacked_folder_couldnt_be_found()
     {
         using var t = new Temp(); foreach (var n in new[] { Patcher.P01, Patcher.R01, Patcher.DataPc }) File.WriteAllText(t[n], "x"); var p = new Patcher(t.Dir, _ => { }, () => [], _ => null);
         Assert.Contains(TextTable.AddDoneLostFolder("20"), Typed("a/b/c", a => { a.Follow(p, [20]); return null; }).Said); Assert.DoesNotContain("belt mods of these slots", Typed("a/b/c", a => { a.Follow(p, []); return null; }).Said);
+        // whoever has no such folder has no problem with it, also with option 4
+        string none = Typed("/", a => { a.LostMods(p, a.ForFolder(p, [20], null, true, [20])); return null; }).Said; Assert.Contains(TextTable.AddDoneLostInstall("20"), none); Assert.DoesNotContain("First fix the problem", none);
+        // the slot that gets another belt now is no longer missing its old one, though that is still noted
+        p.Store.Save(new Saved("x", null, [7, 20])); p.Store.Owes = new Owed([], [7, 20]); string other = Typed("a/b/c", a => { a._belt = 20; a.LostMods(p, a.ForFolder(p, [7, 20], null, false, [20])); return null; }).Said; Assert.Contains("gone from your game: 07.", other); Assert.Equal([7], p.Store.Owes.Lost);
     }
 
     [Fact]
@@ -189,7 +208,7 @@ public class BackInTheGameTests
         string x = App.HowToInstall("Belt", Recipe.Slots[25], null, "The colour.", "Step two.", null, "46_-_T.data"); int At(string s) { int i = x.IndexOf(s, StringComparison.Ordinal); Assert.True(i >= 0, s); return i; }
         int[] order = [At("1. " + TextTable.InstallNever), At("2. Step two."), At("3. " + TextTable.InstallRename("46_-_T.data")), At("4. " + TextTable.InstallCopyYours), At("5. " + TextTable.InstallRepack), At("6. "), At("The colour."), At(TextTable.InstallStaying), At(TextTable.InstallTwice)]; Assert.Equal(order.Order(), order);
         // the warning about unpacking again stands once: in step 1, or below the steps where the folder is known
-        static int Times(string s) => s.Split("lose the original files").Length - 1; Assert.Equal(1, Times(x)); string known = App.HowToInstall("Belt", Recipe.Slots[25], null, "The colour.", null, "my folder", null); Assert.Equal(1, Times(known)); Assert.DoesNotContain("the same name as yours", known); Assert.EndsWith(TextTable.CopyNotFresh + "\r\n", known);
+        static int Times(string s) => s.Split("lose the original files").Length - 1; Assert.Equal(1, Times(x)); string known = App.HowToInstall("Belt", Recipe.Slots[25], null, "The colour.", null, "my folder", null); Assert.Equal(1, Times(known)); Assert.DoesNotContain("the same name as yours", known); Assert.EndsWith(TextTable.CopyNotFresh.ReplaceLineEndings("\r\n") + "\r\n", known);
         Assert.DoesNotContain("author", x);
     }
 }

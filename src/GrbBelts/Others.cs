@@ -61,8 +61,9 @@ internal static class Others
             try
             {
                 var game = ById(g); var here = ById(d); var listed = d.Id == Recipe.Dbc ? Items.Listed(d) : [];
-                // (the container's list of records is every mod's: what counts of it is whether a record is in it)
-                now.AddRange(here.Values.Where(r => !Recipe.Own(r.Id) && !(d.Id == Recipe.Dbc && r.Id == d.Recs[0].Id) && !Games(game, r))
+                // (the container's list of records is every mod's: what counts of it is whether a record is in it. The packages behind a text file's own are the game's from another file, and nothing is lost
+                // when they go)
+                now.AddRange(here.Values.Where(r => !Recipe.Own(r.Id) && !(r.Type == LocalizationPackage.RecordType && r.Id != d.Id) && !(d.Id == Recipe.Dbc && r.Id == d.Recs[0].Id) && !Games(game, r))
                     .Select(r => new ModRecord(d.Id, d.Name, r, listed.Contains(r.Id)) { Needs = before.TryGetValue((d.Id, r.Id), out var b) && Same(b.Rec, r) ? b.Needs : [] }));
                 var files = d.Id == Recipe.Dbc ? Items.Files(d) : []; var known = files.ToHashSet(); if (files.Count > 0 && file is not null) now.AddRange(Lines(d, files, Items.Files(g), file));
                 gone.AddRange(was.Where(r => r.File == d.Id && r.Like != 0 && !known.Contains(r.Rec.Id)));

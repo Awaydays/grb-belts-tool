@@ -1,4 +1,5 @@
 using GrbBelts;
+using GrbBelts.Formats;
 using Xunit;
 
 namespace GrbBelts.Tests;
@@ -30,20 +31,56 @@ public sealed class WindowTests
     }
 
     [Fact]
+    public void Whoever_has_added_slots_reads_that_they_are_empty_and_that_no_belt_moves_into_them()
+    {
+        static string Said(int[] have, int[] empty) { var o = new StringWriter { NewLine = "\n" }; var a = new App(new StringReader(""), o, () => [], () => []); a.Added(have); a.Expect(empty); return o.ToString(); }
+        int[] all = [.. Enumerable.Range(1, 12)]; string s = Said(all, all);
+        // where the belts are: one line each, because players have looked for them in LOADOUT
+        Assert.StartsWith("DONE. The belt slots are in your game.\nTo see them, open CUSTOMIZE in the game, then GEAR SKINS. Belts is the last category, in the second row.\nBelts isn't in LOADOUT.\n\n  Belt (standard) ", s.TrimStart('\n'));
+        Assert.Contains("\n\n\nBelt slot 01 to 12 are empty. They only show the game's Basic belt until you put a belt mod in them with choice 3.\n\nDo you want to put a belt mod in a slot? Start this program again and choose 3 in the menu.\nYou need the download of the belt mod. Do this for each belt mod.\n\nDo you already have belts on other items, for example on an eye colour? They stay there.\nDo you want one of them in a slot? Then you need the download of that belt mod too.\n", s);
+        Assert.DoesNotContain(TextTable.AddDonePut.Split('\n')[0], Said(all, [])); Assert.Contains(TextTable.AddDoneOthers, Said(all, []));
+        Assert.Contains("Belt Basic, Belt Raid   the game's belts with EDIT COLOR. They're ready to use.\n", s);
+        // a slot with a belt mod isn't empty
+        Assert.Contains("Belt slot 02 to 12 are empty.", Said(all, all[1..])); Assert.Contains("\n\nBelt slot 07 is empty. It only shows the game's Basic belt until you put a belt mod in it with choice 3.\n", Said(all, [7])); Assert.DoesNotContain("empty", Said(all, [])); Assert.DoesNotContain("empty", Said([], []));
+        var slots = new SortedDictionary<int, Content> { [1] = new(new DatafileRecord { Id = 1, Type = 2, Bytes = [] }), [2] = new(), [5] = new(Item: new DatafileRecord { Id = 1, Type = 2, Bytes = [] }), [6] = new() };
+        Assert.Equal([2, 5, 6], Patcher.Without(slots, [], [])); Assert.Equal([2, 5, 6], Patcher.Without(slots, [1, 2, 5, 6], []));
+        // one whose belt mod is gone gets it back by a repack or another install, which is said below, and not with choice 3. With more slots only the new ones are meant: whether an older one
+        // had a belt mod once isn't known any more after a repair
+        Assert.Equal([5, 6], Patcher.Without(slots, [1, 2, 5, 6], [1, 2])); Assert.Equal([5, 6], Patcher.Without(slots, [], [2])); Assert.Equal([6], Patcher.Without(slots, [1, 2, 5], []));
+        // choice 3 adds slots 01 to 12 in a game without any, and says it of the others
+        string Three(int[] empty, int but) { var o = new StringWriter { NewLine = "\n" }; new App(new StringReader(""), o, () => [], () => []).EmptySlots(empty, but); return o.ToString(); }
+        Assert.StartsWith("Belt slot 02 to 12 are empty. They only show", Three(all, 1).TrimStart('\n')); Assert.Equal("", Three([7], 7));
+        Assert.StartsWith($"GRB BELTS {Patcher.Version}", File.ReadAllText(Temp.Readme()));
+        // the quick start says the same
+        string quick = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Temp.Readme()).Split("WHAT YOU GET")[0], @"\s+", " ");
+        foreach (var part in new[] { "New belt slots are empty. To put a belt mod in a slot, choose 3 in the menu. Until then, the slot only shows the game's Basic belt.", "Do you already have belts on other items, for example on an eye colour? They stay there.", "Belt Basic and Belt Raid are ready to use.",
+            "Open CUSTOMIZE, then GEAR SKINS. Belts is the last category, in the second row.", "Belts isn't in LOADOUT." }) Assert.Contains(part, quick);
+        Assert.Equal("Open CUSTOMIZE in the game, then GEAR SKINS. Belts is the last category, in the second row. Pick 05 Wolf Belt.", TextTable.InstallPick("05 Wolf Belt"));
+    }
+
+    [Fact]
+    public void A_text_with_lines_of_its_own_keeps_them_and_a_name_in_it_cant_add_one() =>
+        Assert.Equal("one\ntwo\nthree four\n", Printed(w => { w.Text("one\n two\n"); w.Say("three\nfour"); }));
+
+    [Fact]
     public void A_path_in_a_sentence_stays_whole_and_has_its_usual_spaces() =>
         Assert.Equal("There's no folder\n'D\\My own\\belt mod'. Check\nthe path and try again.\n", Printed(w => w.Say(TextTable.StopNoFolder(@"D\My own\belt mod")), 26));
 
     [Fact]
     public void The_readme_has_the_game_closed_and_not_the_tool_that_repacks() =>
-        // (it may be open: this program only needs the two forges free while it changes them, and says so when they aren't)
-        Assert.DoesNotMatch($"[Cc]lose [^.]*{TextTable.Tool}", File.ReadAllText(Temp.Readme()));
+        // (it may be open: this program only needs the two forges free while it changes them, and says so when they aren't. Only the help on the code BUSY has more to say)
+        Assert.DoesNotMatch($"[Cc]lose [^.]*{TextTable.Tool}", File.ReadAllText(Temp.Readme()).Split("IF IT STOPS OR YOU NEED HELP")[0]);
 
     [Fact]
     public void Where_a_file_is_in_use_the_tool_that_repacks_has_to_finish_first()
     {
         // closed in the middle of a repack, it could leave a half-written forge
-        string busy = TextTable.StopBusy("a.forge"), wait = $"If {TextTable.Tool} is unpacking or repacking, let it finish"; Assert.All(new[] { busy, TextTable.StopBusyChanged("a.forge"), TextTable.StopDisk, TextTable.StopFolderWrite }, s => Assert.Contains(wait, s));
-        Assert.All(new[] { TextTable.StopBusyChanged("a.forge"), TextTable.StopDisk, TextTable.StopFolderWrite }, s => Assert.DoesNotMatch($"[Cc]lose [^.]*{TextTable.Tool}", s)); Assert.EndsWith($"If you get this message again, close {TextTable.Tool} too, but not while it's unpacking or repacking.", busy);
+        string busy = TextTable.StopBusy("a.forge"), wait = $"\nIs {TextTable.Tool} unpacking or repacking? Then wait until it has finished.\n"; Assert.All(new[] { busy, TextTable.StopBusyChanged("a.forge"), TextTable.StopMeanwhile("a.forge"), TextTable.StopDisk, TextTable.StopFolderWrite }, s => Assert.Contains(wait, s));
+        Assert.DoesNotMatch($"[Cc]lose [^.]*{TextTable.Tool}", TextTable.StopBusyChanged("a.forge"));
+        // it can keep a file open while it does nothing
+        Assert.All(new[] { busy, TextTable.StopDisk, TextTable.StopFolderWrite, TextTable.StopCantOpen("1_-_A.data") }, s => { Assert.EndsWith($"\nDo you get this message again? Then close {TextTable.Tool}, but first wait until it has finished unpacking or repacking.", s.TrimEnd('\n')); Assert.Contains(wait, s); });
+        // that nothing was changed is a line of its own below them
+        var o = new StringWriter { NewLine = "\n" }; new App(new StringReader(""), o, () => [], () => []).Stopped(new RefusalException("BUSY", busy, after: TextTable.StopNothing)); Assert.EndsWith($"unpacking or repacking.\n{TextTable.StopNothing}\n(code BUSY)\n", o.ToString());
     }
 
     [Fact]
@@ -234,12 +271,123 @@ public sealed class WindowTests
     }
 
     [Fact]
-    public void The_steps_for_the_unpacked_folder_name_each_path_once_on_a_line_of_its_own()
+    public void The_steps_for_the_unpacked_folder_are_one_a_line_and_name_each_path_once_on_a_line_of_its_own()
     {
         const string From = @"Game\grb-belts\for it", Into = @"Game\Extracted", List = From + @"\DELETE THESE FILES.txt";
-        Assert.Equal(["  Copy the folder a.forge", "", $"     from   {From}", $"     into   {Into}", "", "  " + TextTable.CopyReplace], App.Steps(["a.forge"], From, Into, null));
-        var both = App.Steps(["a.forge", "b.forge"], From, Into, List); Assert.Equal("  1. Copy the folders a.forge and b.forge", both[0]); Assert.Equal("  2. " + TextTable.CopyDeleteToo(TextTable.FileDelete), both[^1]); Assert.Single(both, s => s.EndsWith(Into));
-        Assert.Equal(["  " + TextTable.CopyDelete, "", $"     folder   {Into}", $"     list     {List}"], App.Steps([], From, Into, List));
+        string[] copy = ["  1. Open this folder in Windows File Explorer:", "     " + From, "  2. Copy these two folders: a.forge and b.forge.", "  3. Open your unpacked folder:", "     " + Into, "  4. Paste the two folders there. If Windows asks, choose Replace."];
+        string[] names = ["Don't rename the folders or the files.", ""];
+        Assert.Equal([.. names, .. copy], App.Steps(["a.forge", "b.forge"], From, Into, null));
+        var one = App.Steps(["a.forge"], From, Into, null); Assert.Equal("  2. Copy this folder: a.forge.", one[4]); Assert.Equal("  4. Paste the folder there. If Windows asks, choose Replace.", one[7]);
+        Assert.Equal([.. names, .. copy, "  5. Open this list of files:", "     " + List, "  6. Delete the files on this list from your unpacked folder."], App.Steps(["a.forge", "b.forge"], From, Into, List));
+        Assert.Equal(["  1. Open this list of files:", "     " + List, "  2. Delete the files on this list. They're in your unpacked folder:", "     " + Into], App.Steps([], From, Into, List));
+    }
+
+    [Fact]
+    public void The_unpacked_folders_part_says_the_warnings_first_then_the_steps_and_then_what_they_are_for()
+    {
+        const string From = @"Game\grb-belts\for it", Into = @"Game\Extracted", List = From + @"\DELETE THESE FILES.txt";
+        string Shown(string[] folders, bool list, int files, bool lost = false, bool belt = false, bool out_ = false, App.For what = App.For.Slots, bool repack = false)
+        { var o = new StringWriter(); new App(new StringReader(""), o, () => [], () => []).ShowSteps(App.Steps(folders, From, Into, list ? List : null), new Export(From, [.. Enumerable.Repeat("a", files)], list ? ["b"] : [], [], 57 << 20, []), new Pending(Into, out_, files, lost ? [3] : [], Belt: belt), what, repack); return o.ToString().Trim().ReplaceLineEndings("\n"); }
+        string all = Shown(["a.forge", "b.forge"], false, 123);
+        Assert.Equal(string.Join("\n", "123 files (57 MB) are ready for your unpacked folder.", "",
+            "Do these steps now, before you install or change another mod. If you install or change another mod first, you can lose the changes of that mod.", string.Join("\n", App.Steps(["a.forge", "b.forge"], From, Into, null)), "",
+            "The belt slots are already in your game, so you can play now. You don't have to repack.", "", "These steps make sure that when you install another mod and repack later, the belt slots stay in your game."), all);
+        // a repack is what brings belt mods back: then nothing is said against it
+        string lost = Shown(["a.forge"], false, 1, lost: true); Assert.EndsWith("\n\n" + TextTable.FolderStay, lost); Assert.DoesNotContain("You don't have to repack", lost); Assert.DoesNotContain("play", lost); Assert.StartsWith("One file (57 MB) is ready", lost);
+        // a belt that is on its way still needs one, so "you can play now" isn't said; its slot may have a new name
+        string mid = Shown(["a.forge"], false, 1, belt: true); Assert.EndsWith($"\n\n{TextTable.FolderPlayBelt}\n\n{TextTable.FolderStayBelt}", mid); Assert.DoesNotContain("play", mid);
+        Assert.EndsWith("The belt slots are already in your game, so you don't have to repack for this.\n\nThese steps make sure that the belt slots and your slot's new name stay in your game at the next repack.", Shown(["a.forge"], false, 1, belt: true, what: App.For.Name));
+        // a new name alone, what other mods got back, and the slots taken out
+        Assert.EndsWith($"\n\n{TextTable.FolderPlayName}\n\n{TextTable.FolderStayName}", Shown(["a.forge"], false, 1, what: App.For.Name)); Assert.EndsWith($"\n\n{TextTable.FolderPlayBack}\n\n{TextTable.FolderStayBack}", Shown(["a.forge"], false, 1, what: App.For.Back));
+        Assert.EndsWith("\n\nThe belt slots are already out of your game, so you can play now. You don't have to repack.\n\nThese steps make sure that when you install another mod and repack later, the belt slots don't come back.", Shown(["a.forge"], true, 5, out_: true, what: App.For.TakenOut));
+        // something else took them out: nobody has warned the player of a saved outfit that still has one
+        string gone = Shown(["a.forge"], true, 5, out_: true); Assert.EndsWith($"\n\n{TextTable.FolderGoneOut}\n\n{TextTable.FolderStayOut}", gone); Assert.DoesNotContain("play", gone);
+        // the player may need a repack for something else: the readme sends to option 4 before one, and a mod's files may lie in a wrong folder
+        foreach (string s in new[] { Shown(["a.forge"], false, 1, what: App.For.Files), Shown(["a.forge"], false, 1, repack: true) }) Assert.EndsWith($"\n\n{TextTable.FolderPlayBelt}\n\n{TextTable.FolderStayBelt}", s); Assert.DoesNotContain("have to repack", Shown(["a.forge"], true, 5, out_: true, what: App.For.TakenOut, repack: true));
+        // files to delete, with some to copy or alone: then there is nothing not to rename
+        Assert.Contains(TextTable.CopyDeleteHow(TextTable.FileCopy), Shown(["a.forge"], true, 5)); string only = Shown([], true, 0); Assert.StartsWith($"{TextTable.FolderReadyList}\n\n{TextTable.FolderLate}\n\n  1. Open this list of files:", only); Assert.DoesNotContain("rename", only);
+    }
+
+    [Fact]
+    public void Belt_mods_that_the_steps_take_out_are_named_in_front_of_them_in_the_window_and_in_the_file()
+    {
+        static DatafileRecord T(int slot, string name) => new() { Id = Recipe.Slots.First(b => b.Number == slot).Table, Type = 2, Name = name, Bytes = [] };
+        // only a belt mod's table that goes: not this program's own, and not one that stays
+        Parts then = new() { Templates = new() { [Recipe.Team] = new() { Id = Recipe.Team, Recs = [T(7, "stays")] } } }; Assert.Equal([5, 9], Patcher.Goes(new() { [3] = new(T(3, "own")), [4] = new(), [5] = new(T(5, "mod")), [7] = new(T(7, "stays")), [9] = new(T(9, "mod")) }, then, (_, t) => t.Name == "own"));
+        Assert.Equal("These steps also take the belt mod in slot 05 out of your unpacked folder.\nDo you still want this belt mod? Then make sure you have its download before you do the steps.\nAfter the steps, start GRB Belts again, choose 1 to add the belt slots, and install the belt mod again.", TextTable.FolderTakes("05", true));
+        using var t = new Temp(); foreach (var n in new[] { Patcher.P01, Patcher.R01, Patcher.DataPc }) File.WriteAllText(t[n], "x"); var p = new Patcher(t.Dir, _ => { }, () => [], _ => null); var o = new StringWriter { NewLine = "\n" }; var app = new App(new StringReader(""), o, () => [], () => []);
+        string named = "These steps also take the belt mods in slots 05 and 09 out of your unpacked folder.\nDo you still want these belt mods? Then make sure you have their downloads before you do the steps."; var w = new Pending(t["Extracted"], true, 1, []); string File_() => File.ReadAllText(Path.Combine(p.Store.ExportFolder, TextTable.FileCopy)).ReplaceLineEndings("\n");
+        void Before(string text, string next) { int at = text.IndexOf(named, StringComparison.Ordinal); Assert.True(at >= 0 && at < text.IndexOf(next, StringComparison.Ordinal), text); Assert.Equal(at, text.LastIndexOf(named, StringComparison.Ordinal)); }
+        // files to delete alone, and with some to copy
+        foreach (bool copy in new[] { false, true })
+        {
+            if (copy) { Directory.CreateDirectory(Path.Combine(p.Store.ExportFolder, "a.forge")); File.WriteAllText(Path.Combine(p.Store.ExportFolder, "a.forge", "1"), "x"); } var x = new Export(p.Store.ExportFolder, copy ? [@"a.forge\1"] : [], ["b"], [], 9, [], 5, 9); o.GetStringBuilder().Clear();
+            app.ShowSteps(app.Steps(p, x, w), x, w); Before(o.ToString(), "  1. "); Before(File_(), "\n  1. "); o.GetStringBuilder().Clear(); app.Again(null); Before(o.ToString(), "  1. ");
+            // none: nothing is said, also when files before had one
+            var none = x with { Takes = [] }; o.GetStringBuilder().Clear(); app.ShowSteps(app.Steps(p, none, w), none, w); app.Again(null); Assert.DoesNotContain("belt mod", o.ToString()); Assert.DoesNotContain("These steps also", File_());
+        }
+        // the game's own belts can't be read: that is tried once, stops nothing, and no slot is called one with a belt mod
+        int tried = 0; bool unsure = false; var own = Patcher.Own(() => { tried++; throw new IOException(); }, () => unsure = true); Assert.False(own(1, T(1, "a"))); Assert.False(own(2, T(2, "b"))); Assert.True(unsure); Assert.Equal(1, tried);
+        tried = 0; unsure = false; own = Patcher.Own(() => { tried++; return (slot, _) => slot == 1; }, () => unsure = true); Assert.True(own(1, T(1, "a"))); Assert.False(own(2, T(2, "b"))); Assert.False(unsure); Assert.Equal(1, tried);
+        var maybe = new Export(p.Store.ExportFolder, [], ["b"], [], 9, [], 1, 2, 3) { Unsure = true }; app.Steps(p, maybe, w); Assert.Contains("\nThese steps also take out everything that's in these slots in your unpacked folder: 01 to 03.\nHave you put belt mods into these slots, and do you still want them? Then make sure you have their downloads before you do the steps.\n\n", File_()); Assert.DoesNotContain("choose 1 to add", File_());
+        app.Steps(p, maybe with { Takes = [5] }, w); Assert.Contains("\nThese steps also take out everything that's in slot 05 in your unpacked folder.\nHave you put a belt mod into this slot, and do you still want it? Then make sure you have its download before you do the steps.\n\n", File_());
+    }
+
+    [Fact]
+    public void Files_made_anew_come_with_their_own_steps_and_a_belt_that_waits_for_them_isnt_forgotten()
+    {
+        using var t = new Temp(); foreach (var n in new[] { Patcher.P01, Patcher.R01, Patcher.DataPc }) File.WriteAllText(t[n], "x"); var p = new Patcher(t.Dir, _ => { }, () => [], _ => null); var o = new StringWriter(); var app = new App(new StringReader(""), o, () => [], () => []);
+        Export Made(params string[] files) { foreach (var f in files) { string at = Path.Combine(p.Store.ExportFolder, f); Directory.CreateDirectory(Path.GetDirectoryName(at)!); File.WriteAllText(at, "x"); } return new Export(p.Store.ExportFolder, [.. files], [], [], 9, []); }
+        var w = new Pending(t["Extracted"], false, 0, [], Belt: true); app.Steps(p, Made(@"a.forge\1"), w); app.Again("Once more:"); string first = o.ToString(); Assert.Contains("Copy this folder: a.forge.", first);
+        // at a later start they are made from what was noted
+        Assert.True(p.Store.Waiting is { Belt: true, Files: 1 }); var again = Made(@"a.forge\1", @"b.forge\2"); app.Steps(p, again, p.Store.Waiting!); app.Again(null); string second = o.ToString()[first.Length..]; Assert.Contains("Copy these two folders: a.forge and b.forge.", second);
+        Assert.True(p.Store.Waiting is { Belt: true, Files: 2 }); string how = File.ReadAllText(Path.Combine(p.Store.ExportFolder, TextTable.FileCopy)); Assert.Contains(TextTable.FolderPlayBelt, how); Assert.DoesNotContain("can play", how);
+        // with a change of another mod in them, the steps say so, also at a later start
+        var other = new App(new StringReader(""), o, () => [], () => []); other.Steps(p, again, new Pending(t["Extracted"], false, 0, [], Back: [11])); Assert.Contains(TextTable.FolderPlayBack, File.ReadAllText(Path.Combine(p.Store.ExportFolder, TextTable.FileCopy)));
+        // their folder is gone, moved or renamed: files that took the belts out of it leave a note, others don't
+        app.Abandoned(p, w); Assert.Null(p.Store.Waiting); Assert.False(p.Store.Unclean); Assert.True(App.Needless(p.Store)); app.Abandoned(p, w with { Out = true }); Assert.True(p.Store.Unclean); Assert.False(App.Needless(p.Store));
+        p.Store.Unclean = false; Directory.CreateDirectory(t[@"Extracted\" + Patcher.P01]); app.Abandoned(p, w with { Out = true }); Assert.False(p.Store.Unclean);
+    }
+
+    [Fact]
+    public void HOW_TO_COPY_has_the_way_back_first_then_the_steps_and_the_command_in_steps_too()
+    {
+        string[] copy = ["Don't rename the folders or the files.", "", "  1. Copy"]; string File(int[] lost, bool out_, bool belt = false, App.For what = App.For.Slots, string[]? steps = null, params string[] delete) => App.HowToCopy(steps ?? copy, delete, new Pending("x", out_, 1, lost, Belt: belt), what);
+        // (every line break is Windows' own, those inside a text too)
+        static string Lines(string s) { Assert.DoesNotContain('\n', s.Replace("\r\n", "")); return s.Replace("\r\n", "\n"); }
+        int At(string text, string s) { int i = text.IndexOf(s, StringComparison.Ordinal); Assert.True(i >= 0, s); return i; }
+        void Order(string text, params string[] parts) { int[] at = [.. parts.Select(s => At(text, s))]; Assert.Equal(at.Order(), at); }
+        string plain = Lines(File([], false));
+        Order(plain, TextTable.CopyTitle, TextTable.CopyWhen, TextTable.CopyChanged, TextTable.CopyBackup, TextTable.CopyNames, "\n\n  1. Copy\n\n", TextTable.CopyCheck, $"\n\n{TextTable.FolderPlay}\n\n{TextTable.FolderStay}\n\n{TextTable.CopyRepack}\n\n", TextTable.CopyStaying, TextTable.CopyNotFresh, TextTable.CopySearch); Assert.DoesNotContain("powershell", plain);
+        string belt = Lines(File([], false, true)); Order(belt, TextTable.FolderPlayBelt, TextTable.FolderStayBelt, TextTable.CopyRepack); Assert.DoesNotContain("can play", belt); Order(Lines(File([], false, what: App.For.Name)), TextTable.FolderPlayName, TextTable.FolderStayName);
+        string lost = Lines(File([3], false)); Order(lost, TextTable.FolderStay, TextTable.CopyRepackLost("03")); Assert.DoesNotContain("You don't have to repack", lost); Assert.DoesNotContain(TextTable.CopyRepack, lost);
+        // the slots taken out: the step numbers are those of the steps above, which are others when there is only a list
+        string[] list = ["  5. Open this list of files:", "     y", "  6. Delete"], alone = ["  1. Open this list of files:", "     y", "  2. Delete"]; string own = $@"DataPC_patch_01.forge\9_-_{Recipe.ClothName}.data";
+        string gone = Lines(File([], true, steps: [.. copy, "  2. a", "  3. b", "  4. c", .. list], delete: own)), few = Lines(File([], true, steps: alone, delete: own));
+        Order(gone, TextTable.CopyTitleOut, TextTable.CopyChangedOut, TextTable.CopyNames, "One of the files on the list in step 5 has", "  1. Copy", "Do these steps instead of step 6:", TextTable.CopyCheck, TextTable.FolderGoneOut, TextTable.FolderStayOut, TextTable.CopyRepack); Assert.DoesNotContain(TextTable.CopyStaying, gone);
+        Assert.Contains($"\n\n{TextTable.FolderStayOutBack}\n\n", Lines(App.HowToCopy(copy, [], new Pending("x", true, 1, [], Back: [11])))); Assert.Contains($"\n\n{TextTable.FolderStayOut}\n\n", Lines(App.HowToCopy(copy, [], new Pending("x", true, 1, [], Back: [11]), repack: true)));
+        Order(few, "One of the files on the list in step 1 has", "  1. Open this list", "Do these steps instead of step 2:"); Assert.DoesNotContain(TextTable.CopyNames, few);
+        Assert.Contains(string.Join("\n", "  1. " + TextTable.CopyDeleteOpen, "  2. " + TextTable.CopyDeleteShell, "  3. " + TextTable.CopyDeletePaste, "", TextTable.CopyDeleteLine, "", "  4. " + TextTable.CopyDeleteEnd), gone);
+    }
+
+    [Fact]
+    public void The_texts_for_the_unpacked_folder_are_short_and_simple()
+    {
+        // for players who have them translated: no long sentence, and "replace" is the word on Windows' own button
+        string all = string.Join(" ", App.Steps(["a.forge", "b.forge"], "x", "y", "z").Concat([TextTable.FolderWhat, TextTable.FolderPlay, TextTable.FolderStay, TextTable.FolderPlayBelt, TextTable.FolderStayBelt, TextTable.FolderStayBeltName, TextTable.FolderPlayName, TextTable.FolderStayName, TextTable.FolderPlayBack, TextTable.FolderStayBack, TextTable.FolderPlayOut, TextTable.FolderStayOut, TextTable.FolderLate, TextTable.FolderTakes("05", true), TextTable.FolderTakes("05 and 07", false), TextTable.FolderTakesMaybe("05", true), TextTable.FolderTakesMaybe("01 to 03", false), TextTable.FolderWhere, TextTable.FolderCheck, TextTable.FolderCheckAsk, TextTable.CopyWhen, TextTable.CopyChanged, TextTable.CopyChangedOut, TextTable.CopyBackup, TextTable.CopyNames, TextTable.CopyDeleteThere,
+            TextTable.CopyDeleteWindows(6), TextTable.CopyDeleteOpen, TextTable.CopyDeleteShell, TextTable.CopyDeletePaste, TextTable.CopyDeleteEnd, TextTable.CopySearch, TextTable.CopyRepack, TextTable.CopyCheck, TextTable.CopyStaying]));
+        Assert.All(System.Text.RegularExpressions.Regex.Split(all, @"(?<=[.?:])\s+"), s => Assert.True(s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 25, s)); Assert.DoesNotContain("replace the", all); Assert.Contains("choose Replace", all);
+    }
+
+    [Theory, InlineData(true, true, false, false, TextTable.MenuRemoveFolder), InlineData(true, true, true, true, TextTable.MenuRemoveFolder), InlineData(true, null, false, false, TextTable.MenuRemoveFolderMaybe), InlineData(true, false, false, false, null),
+        InlineData(false, null, false, false, null), InlineData(false, null, true, false, TextTable.MenuRemoveFolderMaybe), InlineData(true, false, true, false, null), InlineData(true, false, false, true, TextTable.MenuForget), InlineData(false, null, false, true, TextTable.MenuForget), InlineData(false, null, true, true, TextTable.MenuForget)]
+    public void Without_slots_in_the_game_the_menu_only_offers_to_take_them_out_of_a_folder_that_has_or_may_have_them(bool known, bool? there, bool unclean, bool earlier, string? says) => Assert.Equal(says, App.OutOfFolder(known, there, unclean, earlier));
+
+    [Fact]
+    public void That_the_unpacked_folder_may_still_have_the_slots_is_noted_until_it_is_clean()
+    {
+        using var t = new Temp(); var s = new Store(t.Dir); Assert.False(s.Unclean); s.Unclean = false; Assert.False(Directory.Exists(s.Folder));
+        s.Unclean = true; Assert.True(new Store(t.Dir).Unclean); s.Forget(); s.Clean(); Assert.True(s.Unclean); s.Unclean = false; Assert.False(s.Unclean); Assert.False(Directory.Exists(s.Folder));
     }
 
     [Fact]

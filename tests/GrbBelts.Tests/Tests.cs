@@ -164,6 +164,58 @@ public class FormatTests
         Assert.Throws<InvalidDataException>(() => LocalizationPackage.Parse(x[..^1]));
     }
 
+    /// <summary>An older mod tool's form: several texts to a block, and the texts of each block right behind its index and four zero bytes.</summary>
+    internal static byte[] Grouped(params (uint Id, byte[] T)[][] blocks) => Package(255, blocks.Length, at =>
+    {
+        // (the package's helper has written the high half of the first ID already)
+        int q = at - 2 + 12 * blocks.Length; var rows = new List<byte>(); var rest = new List<byte>();
+        foreach (var l in blocks)
+        {
+            int data = q + 4 * l.Length + 4, end = 0; rows.AddRange([.. Be32(l[0].Id), .. Be32((uint)data), .. Be32((uint)q)]); rest.AddRange(Be16(l.Length - 1));
+            for (int i = 0; i < l.Length; i++) { end += l[i].T.Length; rest.AddRange(Be16(end)); if (i + 1 < l.Length) rest.AddRange(Be16((int)(l[i + 1].Id - l[0].Id))); }
+            rest.AddRange([.. Be32(0), .. l.SelectMany(x => x.T)]); q = data + end;
+        }
+        return [.. rows.Skip(2), .. rest];
+    });
+    static readonly (uint, byte[])[][] Three = [[(100, [0, 1]), (105, [2]), (110, [3])], [(200, [3, 3])], [(203, [4]), (300, [0]), (301, [1, 2, 5])]];
+
+    [Fact]
+    public void An_older_tools_form_with_several_texts_to_a_block_is_read_changed_and_given_back()
+    {
+        var x = Grouped(Three); (uint Id, string T)[] was = [(100, "ab"), (105, "c"), (110, "d"), (200, "dd"), (203, "e"), (300, "a"), (301, "bcB")];
+        Assert.All(was, w => Assert.Equal(w.T, GameTexts.Of(x, w.Id)));     // the made-up one is one that the game reads
+        var p = LocalizationPackage.Parse(x); Assert.Equal(was.Select(w => w.Id), p.Ids); Assert.Equal(was.Select(w => w.T), p.Ids.Select(i => p.TextOf(i))); Assert.Equal(x, p.Encode());
+        // behind the last text, between two blocks, and in the middle of one; each is found as the game looks it up, and so is every text from before
+        (uint Id, string T)[] more = [(302, "Bed"), (70_000, "a Bed"), (150, "a B"), (107, "ee"), (250, "Be"), (201, "c c")]; foreach (var (id, t) in more) p.Insert(id, t);
+        var y = p.Encode(); Assert.All(was.Concat(more), w => Assert.Equal(w.T, GameTexts.Of(y, w.Id))); Assert.Null(GameTexts.Of(y, 303)); Assert.Null(GameTexts.Of(y, 106));
+        var q = LocalizationPackage.Parse(y); Assert.Equal(was.Concat(more).Select(w => w.Id).Order(), q.Ids); Assert.Equal(y, q.Encode());
+        foreach (var (id, _) in more) q.Remove(id); Assert.Equal(x, q.Encode());
+        // a text of the mod's own taken out: the first of a block, one in the middle, a block's only one
+        var r = LocalizationPackage.Parse(x); foreach (uint id in new uint[] { 100, 300, 200 }) r.Remove(id); var z = r.Encode(); Assert.Equal([105u, 110, 203, 301], LocalizationPackage.Parse(z).Ids); Assert.Equal(["c", "d", "e", "bcB"], new uint[] { 105, 110, 203, 301 }.Select(i => GameTexts.Of(z, i)));
+        // one that has only one block; and one with a block per text is the form there was
+        var one = Grouped(Three[0]); var o = LocalizationPackage.Parse(one); o.Insert(204, "Bed"); Assert.Equal("Bed", GameTexts.Of(o.Encode(), 204)); o.Remove(204); Assert.Equal(one, o.Encode());
+        Assert.Equal(Tools(), Grouped([(100, [0, 1])], [(105, [2])], [(200, [3, 3])], [(203, [4])]));
+    }
+
+    [Fact]
+    public void Only_exactly_that_form_is_taken()
+    {
+        var x = Grouped(Three); void Refused(byte[] b) => Assert.Throws<InvalidDataException>(() => LocalizationPackage.Parse(b)); int first = 55 + 8 + 4 * Letters.Length + 2 + 12 * 3;
+        byte[] Changed(int at, byte to) { var b = (byte[])x.Clone(); Assert.NotEqual(to, b[at]); b[at] = to; return b; }
+        // something in the four bytes; another size; a place in a row that isn't the block's; cut short; something behind it
+        Refused(Changed(first + 12 + 3, 1)); Refused(Changed(first + 11, 5)); Refused(Changed(first - 1, 9)); Refused(x[..^1]); Refused([.. x, 0]);
+        // numbers that would be written back the same and yet can't be: an ID behind the next one, a text that begins behind the next one or behind the block, a block that begins inside the one before
+        Assert.Equal([0, 2, 0, 2, 0, 5, 0, 3, 0, 10, 0, 4], x[first..(first + 12)]);
+        Refused(Changed(first + 5, 20)); Refused(Changed(first + 9, 4)); Refused(Changed(first + 3, 4)); Refused(Changed(first + 7, 9)); Assert.Equal(200, x[first - 36 + 15]); Refused(Changed(first - 36 + 15, 105));
+        // an ID that is there twice: the game takes the last one, so this isn't damage, and is told apart from it
+        Assert.Contains("the ID 0x69 is there twice", Assert.Throws<InvalidDataException>(() => LocalizationPackage.Parse(Changed(first + 9, 5))).Message);
+        // the helper goes by a signed difference, as the game does: blocks half the numbers apart hide each other
+        var far = Grouped([(100, [0])], [(0x9000_0000, [1])]); Assert.Null(GameTexts.Of(far, 100)); Assert.Null(GameTexts.Of(far, 0x9000_0000));
+        // two blocks of the game's own form, the second with one text: its texts begin where the older tool's would, and it is still the game's
+        var g = Package(254, 2, at => { int idx0 = at - 2 + 24, idx1 = idx0 + 8, data = idx1 + 4; return [.. Be16(100), .. Be32((uint)data), .. Be32((uint)idx0), .. Be32(200), .. Be32((uint)data + 3), .. Be32((uint)idx1), .. Be16(1, 2, 5, 3), .. Be16(0, 2), 0, 1, 2, 3, 3]; });
+        var p = LocalizationPackage.Parse(g); Assert.Equal(["ab", "c", "dd"], p.Ids.Select(i => p.TextOf(i))); Assert.Equal(g, p.Encode());
+    }
+
     [Fact]
     public void A_text_that_doesnt_fit_into_the_last_block_begins_a_new_one()
     {
@@ -623,9 +675,9 @@ public class AppTests
     [Fact]
     public void How_to_install_tells_nobody_to_take_the_mod_out_of_a_folder_unpacked_fresh()
     {
-        var x = App.HowToInstall("Belt", Recipe.Slots[25], null, "Kept.", "Step two.", "my folder", null); Assert.StartsWith("HOW TO INSTALL 'Belt' IN BELT SLOT 26", x); Assert.Contains("2. Step two.", x); Assert.Contains("into my folder. If Windows asks, replace the files. Don't rename", x); Assert.Contains("\r\n2. Copy the DataPC folders", App.HowToInstall("Belt", Recipe.Slots[25], null, "Kept.", null, "my folder", null));
+        var x = App.HowToInstall("Belt", Recipe.Slots[25], null, "Kept.", "Step two.", "my folder", null); Assert.StartsWith("HOW TO INSTALL 'Belt' IN BELT SLOT 26", x); Assert.Contains("2. Step two.", x); Assert.Contains("\r\n3. Don't rename any files. Next to this text file, there are folders with names that begin with DataPC. Copy these folders into my folder. If Windows asks, choose Replace.", x); Assert.Contains("\r\n2. Don't rename any files.", App.HowToInstall("Belt", Recipe.Slots[25], null, "Kept.", null, "my folder", null));
         // the menu in the game shows the slot's own name
-        Assert.Contains("go to Belts and pick Belt slot 26.", x); Assert.Contains("go to Belts and pick Wolf Belt.", App.HowToInstall("Belt", Recipe.Slots[25], "Wolf Belt", "Kept.", null, "my folder", null));
+        Assert.Contains("in the second row. Pick Belt slot 26.\r\n", x); Assert.Contains("in the second row. Pick Wolf Belt.\r\n", App.HowToInstall("Belt", Recipe.Slots[25], "Wolf Belt", "Kept.", null, "my folder", null));
         Assert.Contains("You can keep that, but", x); Assert.Contains("Leave the belt's files in your unpacked folder, or the next repack takes the belt out again.", x); Assert.DoesNotContain("the same name", x);
         Assert.Contains("Step 2 gives you a folder called 46_-_T.data. The number in front can be another one on your PC. If it is, find this folder next to this text file and give it the same name", App.HowToInstall("Belt", Recipe.Slots[25], null, "", "", null, "46_-_T.data"));
         Assert.All(x.Split("\r\n"), l => Assert.InRange(l.Length, 0, 200));
@@ -647,7 +699,10 @@ public class AppTests
     [Fact]
     public void Only_the_last_step_of_making_a_belt_ready_says_done_and_the_warnings_say_what_helps()
     {
-        Assert.DoesNotContain("backup", TextTable.RemoveFirst); Assert.StartsWith("DONE. ", TextTable.ConvertDone("a", "b", 1, "c")); Assert.DoesNotContain("DONE", TextTable.NeedDone("Belt slot 03")); Assert.Contains("repack", TextTable.FoundGone);
+        // (LOADOUT has no belts, so nothing may send the player there; the readme says the same)
+        Assert.Equal("First put on Belt (standard) in the game. To do that, open CUSTOMIZE, then GEAR SKINS, then Belts. Do the same in every outfit you've saved in CUSTOMIZE that has Belt Basic, Belt Raid or a belt from a slot. You can't wear these belts once they're out of the game.", TextTable.RemoveFirst);
+        string first = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Temp.Readme()), @"\s+", " "); Assert.Contains("1. In the game, open CUSTOMIZE, then GEAR SKINS, then Belts, and put on Belt (standard). " + TextTable.RemoveFirst[TextTable.RemoveFirst.IndexOf("Do the same")..] + " If the game won't start any more, skip this step.", first);
+        Assert.StartsWith("DONE. ", TextTable.ConvertDone("a", "b", 1, "c")); Assert.DoesNotContain("DONE", TextTable.NeedDone("Belt slot 03")); Assert.Contains("repack", TextTable.FoundGone);
     }
 
     [Fact]

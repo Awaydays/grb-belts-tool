@@ -87,7 +87,11 @@ internal sealed class ForgeFile : IDisposable
     /// <summary>An unpacked folder's: two files for one ID with the same number and other contents, so that nobody can tell which of them a mod tool takes; the first counts here.</summary>
     public List<(ulong Id, string First, string Second)> Pairs = [];
     public ForgeEntry? Find(ulong id) => (_byId ??= Entries.ToDictionary(e => e.Id)).GetValueOrDefault(id);
-    static RefusalException Odd(string name, string why) => new("FORGE", TextTable.StopOddForge(name), why, TextTable.StopNothing);
+    RefusalException Odd(string why) => new("FORGE", TextTable.StopOddForge(FileName), Told(why), TextTable.StopNothing);
+
+    string _header = ""; readonly List<string> _chain = [];
+    /// <summary>A reason for details.txt, with the file and what its header and each of its directories say, as far as they were read.</summary>
+    string Told(string why) => $"{FileName}: {why} ({string.Join("; ", [$"{Length} bytes", .. _header == "" ? [] : new[] { _header }, .. _chain])})";
 
     public SafeFileHandle Handle => _h!;
     public void Dispose() => _h?.Dispose();
@@ -102,7 +106,7 @@ internal sealed class ForgeFile : IDisposable
         { throw new RefusalException("BUSY", TextTable.StopBusy(f.FileName), ex.Message); }
         try { f.Read(); return f; }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or OverflowException)
-        { f.Dispose(); throw Odd(f.FileName, ex.Message); }
+        { f.Dispose(); throw f.Odd(ex.Message); }
         catch { f.Dispose(); throw; }
     }
 
@@ -148,7 +152,8 @@ internal sealed class ForgeFile : IDisposable
         if (BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(9)) != 27) throw new InvalidDataException($"container version {BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(9))}, not 27");
         HeaderAt = BinaryPrimitives.ReadInt64LittleEndian(h.AsSpan(0x0D)); Header = At(HeaderAt, HeaderAt <= Length - Append.Head ? Append.Head : Append.Pointer); Written = File.GetLastWriteTimeUtc(Path);
         long at = _first = BinaryPrimitives.ReadInt64LittleEndian(Header.AsSpan(0x24));
-        uint said = BinaryPrimitives.ReadUInt32LittleEndian(Header);
+        uint said = BinaryPrimitives.ReadUInt32LittleEndian(Header), again = BinaryPrimitives.ReadUInt32LittleEndian(Header.AsSpan(0x1C));
+        _header = $"its header says {said} and {again} entries in {BinaryPrimitives.ReadUInt32LittleEndian(Header.AsSpan(0x20))} directories";
         var seen = new HashSet<long>(); var ids = new HashSet<ulong>(); _room = Header.Length == Append.Head;
         void Counts(long from, long size) => _room &= size == 0 || from + size <= HeaderAt + Append.Pointer || from >= HeaderAt + Append.Head;
         while (at != -1)
@@ -156,7 +161,7 @@ internal sealed class ForgeFile : IDisposable
             if (!seen.Add(at)) throw new InvalidDataException("its directories loop");
             var d = At(at, 0x30);
             uint n = BinaryPrimitives.ReadUInt32LittleEndian(d), first = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(0x18)), last = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(0x1C));
-            long slots = (long)last - first + 1;
+            long slots = (long)last - first + 1; _chain.Add($"directory {seen.Count} at 0x{at:X}: {n} entries in {slots} rows ({first} to {last})");
             if (slots < 0 || slots > 1_000_000 || n > slots) throw new InvalidDataException($"a directory of {n} entries in {slots} slots");
             if (n > 0) _directories++; if (seen.Count == 1) Room = slots;
             long index = BinaryPrimitives.ReadInt64LittleEndian(d.AsSpan(8)), names = BinaryPrimitives.ReadInt64LittleEndian(d.AsSpan(0x20));
@@ -182,7 +187,10 @@ internal sealed class ForgeFile : IDisposable
             }
             at = BinaryPrimitives.ReadInt64LittleEndian(d.AsSpan(0x10));
         }
-        if (Entries.Count != said) throw new InvalidDataException($"its header says {said} entries, its directories hold {Entries.Count}");
+        string why = $"its header says {said} entries, its directories hold {Entries.Count}";
+        // A mod tool's versions before 1.3.7 count the files of the folder they pack before they leave out those whose ID they have already. Refused like any other wrong count, but the player can mend it.
+        if (said > Entries.Count && again == said) throw new RefusalException("FORGE", TextTable.StopCounted(FileName), Told(why), TextTable.StopNothing);
+        if (Entries.Count != said) throw new InvalidDataException(why);
     }
 
     public byte[] Payload(ForgeEntry e) => e.Payload ?? (e.File is { } f ? File.ReadAllBytes(f) : At(e.Offset, e.Size));
@@ -280,9 +288,9 @@ internal sealed class ForgeFile : IDisposable
     public void CheckCount(int n)
     {
         // this program writes one directory, and the links in the name rows count the files within their directory
-        if (_directories > 1) throw new RefusalException("FORGE", TextTable.StopTooMany(FileName), $"its files are in {_directories} directories", TextTable.StopNothing);
+        if (_directories > 1) throw new RefusalException("FORGE", TextTable.StopTooMany(FileName), Told($"its files are in {_directories} directories"), TextTable.StopNothing);
         if (n >= MaxEntries) throw new RefusalException("LIMIT", TextTable.StopTooMany(FileName), $"it would have {n} files, and {MaxEntries - 1} is the most", TextTable.StopNothing);
-        if (4 + _template.Length > 1 + 176L * n) throw Odd(FileName, "its folder table");
+        if (4 + _template.Length > 1 + 176L * n) throw Odd("its folder table doesn't fit");
     }
 }
 
@@ -293,6 +301,14 @@ internal sealed class Datafile
     public string Name = "";
     public List<DatafileRecord> Recs = [];
     public byte[] ToolBlock = [], Trailer = [];
+    /// <summary>The forge it was read from, and its size there: for details.txt.</summary>
+    public string Where = ""; public long Stored;
+
+    /// <summary>The record last looked at on this thread, and the file it is in; no record where the whole file is meant. When something in one can't be read, this says in which: so whatever
+    /// goes on with a part that was looked up earlier says so again.</summary>
+    [ThreadStatic] internal static (Datafile File, DatafileRecord? Rec)? Last;
+    /// <summary>For details.txt: names, IDs and sizes, nothing of what is in it.</summary>
+    internal static string? LastRead => Last is not var (f, r) ? null : (r is null ? "" : $"'{r.Name}' (0x{r.Id:X}, {r.Bytes.Length} bytes) in ") + $"'{f.Name}' (0x{f.Id:X}{(f.Stored > 0 ? $", {f.Stored} bytes" : "")}), {f.Where}";
 
     public static Datafile Read(ForgeFile f, ForgeEntry e, OodleDecompressor od) => Read(e.Id, e.Name, f.FileName, f.Payload(e), od);
 
@@ -302,7 +318,7 @@ internal sealed class Datafile
         {
             var d = DatafileCodec.Decode(payload, od, out int tb, out int tr);
             int tool = DatafileCodec.ToolBlockLength(d, tb);
-            return new Datafile { Id = id, Name = name, Recs = DatafileCodec.Parse(d, tb), ToolBlock = d[(tb - tool)..tb], Trailer = payload[tr..] };
+            return new Datafile { Id = id, Name = name, Recs = DatafileCodec.Parse(d, tb), ToolBlock = d[(tb - tool)..tb], Trailer = payload[tr..], Where = where, Stored = payload.Length };
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException or IndexOutOfRangeException)
         { throw new RefusalException("DATA", TextTable.StopUnreadFile(where), $"'{name}': {ex.Message}", TextTable.StopNothing); }
@@ -316,9 +332,9 @@ internal sealed class Datafile
         return Convert.ToHexStringLower(h.GetHashAndReset());
     }
 
-    public Datafile Clone() => new() { Id = Id, Name = Name, Recs = [.. Recs], ToolBlock = ToolBlock, Trailer = Trailer };
+    public Datafile Clone() => new() { Id = Id, Name = Name, Recs = [.. Recs], ToolBlock = ToolBlock, Trailer = Trailer, Where = Where, Stored = Stored };
     public byte[] Payload() => DatafileCodec.Build(Recs, ToolBlock, Trailer);
-    public DatafileRecord? Find(ulong id) => Recs.Find(r => r.Id == id);
+    public DatafileRecord? Find(ulong id) { var r = Recs.Find(r => r.Id == id); if (r is not null) Last = (this, r); return r; }
     public DatafileRecord Need(ulong id, string what) => Find(id) ?? throw new RefusalException("MISSING", TextTable.StopMissingPart, $"{what} (0x{id:X}) in '{Name}'", TextTable.StopNothing);
 
     /// <summary>The record <paramref name="r"/>'s place taken by the same record with other bytes (its name read from them).</summary>

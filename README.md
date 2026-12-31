@@ -2,8 +2,8 @@
 
 A Belts category for your character in Tom Clancy's Ghost Recon Breakpoint (PC): the game's belts with EDIT COLOR, and up to 99 slots for belt mods.
 
-Until now, you got a belt mod by picking another item, like an eye colour or pants. With this program, each belt has a slot of its own in the GEAR menu, and
-you can have many belts installed.
+Until now, you got a belt mod by picking another item, like an eye colour or pants. With this program, each belt has a slot of its own, and you can have many
+belts installed. In the game, open CUSTOMIZE, then GEAR SKINS. Belts is the last category, in the second row.
 
 [README.txt](README.txt), also in the download, says how to use it.
 
@@ -32,7 +32,8 @@ you can have many belts installed.
   the files it needs are still there.
 - Taking the belt slots out removes exactly what was added. If nothing else has changed the two files since, they are byte for byte the same as before.
 - If the player has a folder with the two files unpacked by a mod tool, the program makes the belt slots' files for that folder too, with the names and numbers used
-  there. Once the player has copied them, the belt slots stay when the tool repacks. All other files keep their numbers.
+  there. Once the player has copied them, the belt slots stay when the tool repacks. All other files keep their numbers. With AnvilToolKit, use version 1.3.7
+  or newer.
 - It makes a slot version from a belt mod that sits on another item, like an eye colour or pants. This happens on the player's PC. If the belt follows the vest's
   colour, the program can give it EDIT COLOR. Several versions of one mod can be in several slots, because what differs between them gets IDs of its own.
 - The player can give a slot another name. The tooltip then still says "Belt slot 07", which is what the program knows it by.
@@ -63,8 +64,8 @@ The tests use only data they make themselves.
 | `Patcher.cs`, `Store.cs` | reading, checking, and the backup a player may ask for |
 | `Append.cs` | writing to the end of a file, and undoing it |
 | `Anew.cs` | writing a file whole in the game's order, and getting the old one back |
-| `Belts.cs` | the belts put into the game's records, taken out of them, and looked for |
-| `Others.cs` | what other mods have in the files the belts share with them: noted, missed when it is gone, put back |
+| `Belts.cs` | the belt slots put into the game's records, taken out of them, and looked for |
+| `Others.cs` | what other mods have in the files the belt slots share with them: noted, missed when it is gone, put back |
 | `Items.cs`, `Looks.cs`, `Recipe.cs` | the items, the look tables and colours, and the IDs of everything |
 | `Drawing.cs` | the picture of a belt that a slot shows in the menu, drawn by the program |
 | `Skeleton.cs` | the bones of a skeleton part and of a model |

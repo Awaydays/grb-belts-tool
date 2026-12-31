@@ -93,6 +93,10 @@ internal sealed class Converter
     public readonly List<Version> Versions = [];
     /// <summary>Why a table of the download gave no version.</summary>
     public readonly List<string> Skipped = [];
+    /// <summary>The files that neither the download nor the game has and versions were left out for; and by whom: a table and its row, 0 where the rows make one version together.</summary>
+    readonly List<(ulong Id, bool Skeleton, string Table, int Row)> _missing = [];
+    /// <summary>How many files are missing, when nothing else kept a version out; else 0.</summary>
+    public int OnlyMissing { get; private set; }
     /// <summary>Files, by their names, that a version was left out for because the download has several different ones and none is the version's own.</summary>
     public readonly List<string> Unassigned = [];
     /// <summary>Folders in it with a belt this program has made ready for a slot: left out.</summary>
@@ -124,8 +128,12 @@ internal sealed class Converter
         for (int unread = Skipped.Count; ;)
         {
             FindVersions(); if (!Bring()) break;
-            Versions.Clear(); Unassigned.Clear(); Skipped.RemoveRange(unread, Skipped.Count - unread); _links.Clear(); _about.Clear(); _names.Clear();
+            Versions.Clear(); Unassigned.Clear(); Skipped.RemoveRange(unread, Skipped.Count - unread); _missing.Clear(); _links.Clear(); _about.Clear(); _names.Clear();
         }
+        // a line for each file, however many rows name it
+        var files = _missing.GroupBy(m => m.Id).ToList(); OnlyMissing = Skipped.Count == 0 ? files.Count : 0;
+        Skipped.AddRange(files.Select(g => TextTable.LeftMissing(g.Count(), g.First().Skeleton, $"0x{g.Key:X}", string.Join("; ", g.GroupBy(m => (m.Table, Row: m.Row > 0)).Select(t => t.Select(m => m.Row).ToList() switch
+            { _ when !t.Key.Row => t.Key.Table, [var one] => TextTable.VersionRow(one, t.Key.Table), var rows => TextTable.VersionRows(App.Listed(rows, "0"), t.Key.Table) })))));
         var read = Versions.ToList(); Versions.Clear(); Versions.AddRange(read.SelectMany(Picked)); _place = null;
     }
 
@@ -215,6 +223,9 @@ internal sealed class Converter
     /// <summary>The download has several files for one thing, with other contents and equally near.</summary>
     sealed class Unlike(string[] paths) : ArgumentException(TextTable.LeftDifferent(Path.GetFileName(paths[0]))) { public readonly string[] Paths = paths; }
 
+    /// <summary>A version names files that neither the download nor the game has.</summary>
+    sealed class Lacking(IReadOnlyCollection<(ulong Id, bool Skeleton)> files) : ArgumentException { public readonly IReadOnlyCollection<(ulong Id, bool Skeleton)> Files = files; }
+
     static bool Under(string folder, string path) => path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The folders in which these files' paths part: those of the versions they belong to.</summary>
@@ -290,8 +301,11 @@ internal sealed class Converter
                 var known = was.Values.SelectMany(e => e).Select(e => e.Id).ToHashSet();
                 // the replaced item's own look: what stands where the game's row has its model
                 var look = rows.Where(c => was.ContainsKey(c.Lone)).SelectMany(c => Elements(r.Bytes, c).Where(e => e.Class == Recipe.VisualClass && was[c.Lone].Any(w => w.Slot == e.Slot && w.Class == e.Class))).Select(e => e.Id).ToHashSet();
-                void Try(string from, Func<Dictionary<uint, List<Element>>> by)
+                void Try(int row, Func<Dictionary<uint, List<Element>>> by)
                 {
+                    string from = row == 0 ? where : TextTable.VersionRow(row, where);
+                    void Without(string folder, Exception ex)
+                    { if (ex is Lacking l) _missing.AddRange(l.Files.Select(f => (f.Id, f.Skeleton, where + folder, row))); else Skipped.Add(TextTable.LeftTable(from + folder, RefusalException.Cause(ex))); }
                     // the folder of the version the table belongs to; a version made of the usual files and a folder of replacements takes what that folder has from there
                     string own = FolderOf(path);
                     // read to the end: what its files name may be there several times as well as what the table names
@@ -308,7 +322,7 @@ internal sealed class Converter
                         foreach (var h in homes)
                             try { if (One(h) is { } v) l.Add((h, InFolder(v, h))); }
                             catch (Unlike e) { Left(h, e.Message, e.Paths[0]); }
-                            catch (Exception e) when (Bad(e)) { Skipped.Add(TextTable.LeftTable($"{from}, {Path.GetRelativePath(_folder, h)}", RefusalException.Cause(e))); }
+                            catch (Exception e) when (Bad(e)) { Without($", {Path.GetRelativePath(_folder, h)}", e); }
                         // a part of the row's that only one of the folders has says whose the row is; without one it goes with each of them
                         var sure = homes.Where(h => l.Any(x => x.V.Models.Concat(x.V.Skeletons).Concat(x.V.Holsters).Select(p => p.File).OfType<ModFile>().Any(f => Under(h, f.Path) && !homes.Any(o => o != h && _byId[f.Id].Any(g => Under(o, g.Path)))))).ToList();
                         if (sure.Count == 1 && l.Any(x => x.Home == sure[0])) l.RemoveAll(x => x.Home != sure[0]);
@@ -322,15 +336,15 @@ internal sealed class Converter
                         }
                         all.AddRange(l.Select(x => x.V));
                     }
-                    catch (Exception ex) when (Bad(ex)) { Skipped.Add(TextTable.LeftTable(from, RefusalException.Cause(ex))); }
+                    catch (Exception ex) when (Bad(ex)) { Without("", ex); }
                     finally { _at = ("", null); }
                 }
                 List<Element> More(TemplateRecord.CaseEntry c, uint body) =>Flat(Elements(r.Bytes, c).Where(e => was.TryGetValue(c.Lone, out var w) ? !w.Any(q => q.Slot == e.Slot && (q.Id == e.Id || q.Class == Recipe.VisualClass)) && !(e.Class == TableClass && known.Contains(e.Id)) : !known.Contains(e.Id)), body, path, 0).Where(e => !look.Contains(e.Id)).ToList();
                 // the rows for one body each are one version together; any other row is one for both
                 var pair = bodies.Select(k => rows.Where(c => c.Keys.SequenceEqual([k])).ToList()).ToList();
                 if (pair.Any(l => l.Count > 1)) Skipped.Add(TextTable.LeftTable(where, TextTable.LeftSeveralRows));
-                else if (pair.Any(l => l.Count == 1)) Try(where, () => bodies.Zip(pair).Where(q => q.Second.Count == 1).ToDictionary(q => q.First, q => More(q.Second[0], q.First)));
-                foreach (var (c, i) in rows.Select((c, i) => (c, i)).Where(q => !pair.Any(l => l.Contains(q.c)))) Try(TextTable.VersionRow(i + 1, where), () => bodies.ToDictionary(k => k, k => More(c, k)));
+                else if (pair.Any(l => l.Count == 1)) Try(0, () => bodies.Zip(pair).Where(q => q.Second.Count == 1).ToDictionary(q => q.First, q => More(q.Second[0], q.First)));
+                foreach (var (c, i) in rows.Select((c, i) => (c, i)).Where(q => !pair.Any(l => l.Contains(q.c)))) Try(i + 1, () => bodies.ToDictionary(k => k, k => More(c, k)));
                 if (TemplateRecord.Occurrences32(r.Bytes, TemplateRecord.CaseClass).Count - rows.Count is > 0 and var odd) Skipped.Add(TextTable.LeftTable(where, TextTable.LeftOddRows(odd)));
             }
             catch (Exception ex) when (Bad(ex)) { Skipped.Add(TextTable.LeftTable(where, RefusalException.Cause(ex))); }
@@ -453,7 +467,9 @@ internal sealed class Converter
                 {
                     var f = FileOf(e.Id, near); string? game = _forges.Select(g => g.Find(e.Id)?.Name).FirstOrDefault(n => n is not null);
                     if (Lacks(e.Id)) _wanted.Add(e.Id);
-                    if (f is null && game is null) throw new InvalidDataException(e.Class == Recipe.VisualClass ? TextTable.LeftNoModel($"0x{e.Id:X}") : TextTable.LeftNoSkeleton($"0x{e.Id:X}"));
+                    // (with everything else that is missing, so that the player can look for all of it at once. Not before this place: the parts in front of it may have other files in the versions' own
+                    // folders, or lead to files that only the game has. And alone while the row names such a file that isn't read yet: the others may be in there)
+                    if (f is null && game is null) { var row = by.Values.SelectMany(q => q).ToList(); _wanted.UnionWith(row.Select(q => q.Id).Where(Lacks)); throw new Lacking([.. (row.Any(q => Lacks(q.Id)) ? [e] : row.Where(q => !_byId.ContainsKey(q.Id) && _forges.All(g => g.Find(q.Id) is null)).DistinctBy(q => q.Id)).Select(q => (q.Id, q.Class != Recipe.VisualClass))]); }
                     // some tables name a skeleton part where a model stands: it is what the pouches hang from all the same, and no part to leave out
                     uint kind = f is not null ? Links(f).GetValueOrDefault(e.Id).Type : _forges.Select(g => g.Find(e.Id)?.Type).FirstOrDefault(t => t is not null) ?? 0;
                     parts.Add((kind == Recipe.SkeletonClass ? kind : e.Class, p = new Part(e.Id, f?.Name ?? game!, f))); if (kind == Recipe.SkeletonClass && e.Class != kind) asModel.Add(p);
@@ -561,22 +577,27 @@ internal sealed class Converter
     /// <returns>their numbers, and the content of each record; null for a file that can't be read as a whole</returns>
     List<(ulong[] Ids, Lazy<Dictionary<ulong, ulong>?> Prints)> Elsewhere(IEnumerable<string> made, IEnumerable<string> folders, HashSet<ulong> numbers)
     {
-        List<(T Of, ulong[] Ids)> See<T>(IEnumerable<T> of, Func<T, Stream> start)
+        // one that something has open could use one of these numbers too: passed over, two belts could get mixed up in the game
+        List<(T Of, ulong[] Ids)> See<T>(IEnumerable<T> of, Func<T, Stream> start, Func<T, string> path)
         {
             var l = new System.Collections.Concurrent.ConcurrentBag<(T, ulong[])>();
             ForgeFile.Each(of, x =>
             {
-                try { using var s = start(x); if (Unpacked.IdsOf(s, _od) is { Length: > 0 } ids) l.Add((x, ids)); }
-                catch (Exception ex) when (Bad(ex) || ex is UnauthorizedAccessException) { }     // no datafile: a manifest, or a broken file
+                for (int tries = 1; ; tries++)
+                    try { using var s = start(x); if (Unpacked.IdsOf(s, _od) is { Length: > 0 } ids) l.Add((x, ids)); return; }
+                    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return; }       // gone by now
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    { if (tries == 5) throw new RefusalException("BUSY", TextTable.StopCantOpen(Path.GetFileName(path(x))), $"{path(x)}: {ex.Message}", TextTable.ConvertNothing); Thread.Sleep(500); }      // a virus scanner may be at it
+                    catch (Exception ex) when (Bad(ex)) { return; }     // no datafile: a manifest, or a broken file
             });
             return [.. l];
         }
         static Dictionary<ulong, ulong>? Read(Func<Dictionary<ulong, ulong>> prints) { try { return prints(); } catch (Exception ex) when (Bad(ex) || ex is UnauthorizedAccessException) { return null; } }
-        var files = See(made, File.OpenRead);
+        var files = See(made, File.OpenRead, p => p);
         // of the files with one ID the lowest number counts, the others never get into the game; which of two with that number, nobody knows
-        foreach (var d in folders) files.AddRange(See(Directory.EnumerateFiles(d, "*.data"), File.OpenRead).GroupBy(x => x.Ids[0]).SelectMany(g => { var least = g.Min(x => Unpacked.Number(x.Of) ?? 0); return g.Where(x => (Unpacked.Number(x.Of) ?? 0) == least); }));
+        foreach (var d in folders) files.AddRange(See(Directory.EnumerateFiles(d, "*.data"), File.OpenRead, p => p).GroupBy(x => x.Ids[0]).SelectMany(g => { var least = g.Min(x => Unpacked.Number(x.Of) ?? 0); return g.Where(x => (Unpacked.Number(x.Of) ?? 0) == least); }));
         return [.. files.Where(x => numbers.Overlaps(x.Ids)).Select(x => (x.Ids, new Lazy<Dictionary<ulong, ulong>?>(() => Read(() => Prints(At(x.Of)))))),
-            .. _forges.Skip(2).SelectMany(g => See(g.Entries, g.Start).Where(x => numbers.Overlaps(x.Ids)).Select(x => (x.Ids, new Lazy<Dictionary<ulong, ulong>?>(() => Read(() => Prints(g, x.Of))))))];
+            .. _forges.Skip(2).SelectMany(g => See(g.Entries, g.Start, _ => g.Path).Where(x => numbers.Overlaps(x.Ids)).Select(x => (x.Ids, new Lazy<Dictionary<ulong, ulong>?>(() => Read(() => Prints(g, x.Of))))))];
     }
 
     /// <summary>A file by its path alone.</summary>
@@ -606,7 +627,7 @@ internal sealed class Converter
     public (List<ModFile> Files, Dictionary<(ModFile File, ulong Id), ulong> Ids, bool Unplaced) OwnOrUnplaced(List<ModFile> files, Belt slot, bool colour, IReadOnlyCollection<string> others, string? root)
     {
         try { var (f, i) = Own(files, slot, colour, others, root); return (f, i, false); }
-        catch (RefusalException) when (_place is not null) { _place = null; var (f, i) = Own(files, slot, colour, others, root); return (f, i, true); }
+        catch (RefusalException ex) when (_place is not null && ex.Code != "BUSY") { _place = null; var (f, i) = Own(files, slot, colour, others, root); return (f, i, true); }
     }
 
     /// <summary>What the slot gets as its own. A file is copied under new numbers and a name of the slot's, down to the records in it, when something else uses its numbers for
@@ -649,7 +670,7 @@ internal sealed class Converter
                 return new ModFile(f.Path, $"{f.Name}_{slot.Key}", d.Recs.Select(r => r.Id).ToList()) { Changed = d.Payload() };
             }).ToList(), ids);
         }
-        catch (Exception ex) when (Bad(ex) || ex is UnauthorizedAccessException or CannotCopy) { throw colour ? No(TextTable.StopNoColour, RefusalException.Cause(ex)) : ex is CannotCopy ? No(TextTable.StopTwoVersions, ex.Message) : Unread(ex); }
+        catch (Exception ex) when ((Bad(ex) || ex is UnauthorizedAccessException or CannotCopy) && ex is not RefusalException { Code: "BUSY" }) { throw colour ? No(TextTable.StopNoColour, RefusalException.Cause(ex)) : ex is CannotCopy ? No(TextTable.StopTwoVersions, ex.Message) : Unread(ex); }
     }
 
     /// <summary>The slot's look table for a version without the parts in <paramref name="without"/>: the first model at slot 1, every other part at the slot its

@@ -94,8 +94,10 @@ public static class Crc32
 
 internal static class Bin
 {
-    public static uint U32(byte[] x, int o) => BinaryPrimitives.ReadUInt32LittleEndian(x.AsSpan(o));
-    public static ulong U64(byte[] x, int o) => BinaryPrimitives.ReadUInt64LittleEndian(x.AsSpan(o));
+    public static uint U32(byte[] x, int o) => (uint)o <= x.Length - 4L ? BinaryPrimitives.ReadUInt32LittleEndian(x.AsSpan(o)) : throw Beyond(x, o, 4);
+    public static ulong U64(byte[] x, int o) => (uint)o <= x.Length - 8L ? BinaryPrimitives.ReadUInt64LittleEndian(x.AsSpan(o)) : throw Beyond(x, o, 8);
+    /// <summary>As a span throws it, with the place.</summary>
+    static ArgumentOutOfRangeException Beyond(byte[] x, int o, int n) => new(null, $"it ends too early for {n} bytes at {o} of {x.Length}");
     public static void W32(byte[] x, int o, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(x.AsSpan(o), v);
     public static void W64(byte[] x, int o, ulong v) => BinaryPrimitives.WriteUInt64LittleEndian(x.AsSpan(o), v);
 }

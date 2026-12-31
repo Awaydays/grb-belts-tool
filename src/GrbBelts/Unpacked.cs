@@ -10,12 +10,15 @@ namespace GrbBelts;
 /// <param name="Delete">the files of this program's to delete in the player's folder</param>
 /// <param name="Notes">what the player should know about their folder</param>
 /// <param name="Fresh">those of <paramref name="Files"/> that are new in the player's folder</param>
-internal sealed record Export(string Folder, List<string> Files, List<string> Delete, List<string> Notes, long Size, string[] Fresh)
+/// <param name="Takes">the slots whose belt mods they take out of that folder</param>
+internal sealed record Export(string Folder, List<string> Files, List<string> Delete, List<string> Notes, long Size, string[] Fresh, params int[] Takes)
 {
     /// <summary>Other mods' records that only the file of a datafile has and what is unpacked further of it doesn't: a repack of that takes them out of the game.</summary>
     public List<ModRecord> Only { get; init; } = [];
     /// <summary>Those that both have, but not the same: the game gets what is unpacked further.</summary>
     public List<ModRecord> Other { get; init; } = [];
+    /// <summary>The game's own belts couldn't be read, so <see cref="Takes"/> can have empty slots too.</summary>
+    public bool Unsure { get; init; }
 }
 
 /// <summary>The folder a mod tool has unpacked the two patch forges to, and rebuilds them from: read as the tool reads it. Its file names begin with a number,
@@ -188,7 +191,7 @@ internal static class Unpacked
         static bool Named(string a, string b) => string.Equals(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
 
         public static string[] Useless(string dir, string file, RefusalException why) =>
-            [TextTable.NoteOldFolder(Told(file), TextTable.FileDetails), Note.Quiet(TextTable.DetailsOldFolder(dir, Path.GetFileName(file))), Note.Quiet(TextTable.DetailsReason(dir, $"{why.Message} {why.Why}"))];
+            [TextTable.NoteOldFolder(Told(file), TextTable.FileDetails), Note.Quiet(TextTable.DetailsOldFolder(dir, Path.GetFileName(file))), Note.Quiet(TextTable.DetailsReason(dir, RefusalException.Cause(why)))];
 
         /// <param name="look">only a look at what is in it: a readme beside a mod's files, or a file that isn't a record, is passed over</param>
         static Further? Read(string dir, Datafile of, bool counts, bool look = false)
@@ -204,7 +207,7 @@ internal static class Unpacked
                 if (r.Files.TryAdd(q.Id, f)) recs.Add(q); else r.Beaten.Add((q.Id, f));
             }
             if (recs.Count == 0) return null;
-            r.Data = new Datafile { Id = of.Id, Name = of.Name, Recs = recs, ToolBlock = of.ToolBlock, Trailer = of.Trailer };
+            r.Data = new Datafile { Id = of.Id, Name = of.Name, Recs = recs, ToolBlock = of.ToolBlock, Trailer = of.Trailer, Where = of.Where + ", unpacked further" };
             return r;
         }
     }
@@ -324,6 +327,12 @@ internal static class Unpacked
                 for (int k = 2; !taken.Add(file); k++) file = $"{name}_{k}";
                 Put(folder, file, ToFile(x));
             }
+            // the look keys' list: a mod that replaces it whole lies in front of the game's own file, which counts again once that mod is taken out. So those that are beaten are kept as the one that
+            // counts: with the belts' entries as long as it has them, and without them after that
+            if (d.Id == Recipe.Boot && d.Recs.Find(x => x.Id == LookRegistry.RecordId) is { } list)
+                foreach (var file in f.Beaten.Where(x => x.Id == LookRegistry.RecordId).Select(x => x.File))
+                    try { var q = Record(File.ReadAllBytes(file), Plain(file)); if (LookRegistry.Carried(q.Bytes, list.Bytes, Recipe.AllKeys, Recipe.LookGroups) is var y && !y.AsSpan().SequenceEqual(q.Bytes)) Put(folder, Path.GetFileName(file), y[(TemplateRecord.BodyOf(y) - 1)..]); }
+                    catch (InvalidDataException) { }        // (none that this program knows, and it doesn't count)
             var left = d.Recs.Select(x => x.Id).Where(i => !(move && Recipe.Own(i))).ToHashSet();
             gone.AddRange(f.Files.Select(x => (Id: x.Key, File: x.Value)).Concat(f.Beaten).Where(x => !left.Contains(x.Id)).Select(x => Path.Combine(folder, Path.GetFileName(x.File))));
             if (!f.Counts && !File.Exists(Path.Combine(p.Path, Path.GetFileName(f.Folder)))) notes.AddRange([$"{TextTable.NoteOldFolderThere(Told(f.Folder), TextTable.FileDetails)} {(l.Count + gone.Count > had ? TextTable.NoteOldFolderBoth : TextTable.NoteOldFolderLeave)}", Note.Quiet(TextTable.DetailsOldFolder(f.Folder, Of(p, d.Id)))]);

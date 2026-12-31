@@ -78,7 +78,9 @@ public sealed class UnpackedTests : IDisposable
         // in the container of items a new record stands among its type, so it gets the number of the one with the next smaller ID; elsewhere it gets one above all others
         ulong own = Recipe.Slots[0].Item, table = Recipe.Slots[0].Table, id = items ? Recipe.Dbc : 9; string dir = $@"in\{P}\Extracted\46_-_Items.data"; Data($@"in\{P}\46_-_Items.data", T(id, "Items"));
         Put(dir + @"\0_-_Items.Thing", Unpacked.ToFile(T(id, "Items"))); Put(dir + @"\1_-_A.Thing", Unpacked.ToFile(T(11, "A"))); Put(dir + @"\1_-_Mods B.Thing", Unpacked.ToFile(T(12, "Mods B"))); Put(dir + @"\2_-_B.Thing", Unpacked.ToFile(T(12, "B"))); Put(dir + @"\3_-_C.Thing", Unpacked.ToFile(T(13, "C"))); Put(dir + @"\x.bak", [1]);
-        var of = new Datafile { Id = id, Name = "Items", Recs = [T(id, "Items")] }; var f = Unpacked.Further.All(_t[$@"in\{P}\46_-_Items.data"], of, []).Single(); Assert.True(f.Counts);
+        var of = new Datafile { Id = id, Name = "Items", Recs = [T(id, "Items")], Where = P, Stored = 99 }; var f = Unpacked.Further.All(_t[$@"in\{P}\46_-_Items.data"], of, []).Single(); Assert.True(f.Counts);
+        // for details.txt: where it is, without a path and without a size it doesn't have
+        f.Data.Find(11); Assert.EndsWith($"in 'Items' (0x{id:X}), {P}, unpacked further", Datafile.LastRead);
         Assert.Equal(["Items", "A", "Mods B", "C"], f.Data.Recs.Select(q => q.Name)); Assert.Equal(3ul, f.Highest);
         ulong own2 = Recipe.Slots[1].Item; var to = f.Data.Clone(); to.Recs[2] = T(12, "Mods B", 5); to.Recs.RemoveAt(1); to.Recs.InsertRange(items ? 2 : 3, [T(own, "Belt"), T(own2, "Belt")]);
         using var p = Folder(P); using var r = Folder(P); var parts = Parts(T(9, "Team"));
